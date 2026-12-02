@@ -1125,3 +1125,36 @@ a.download-btn { display: block; text-align: center; }
   width: auto; height: 76%; max-width: 90%;
   aspect-ratio: 1 / 1; object-fit: cover; border-radius: 18%;
 }
+
+/* ===== PROMOTION : compte à rebours et prix en plusieurs monnaies ===== */
+.promo-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  margin: 22px 0 6px; padding: 18px 22px; border-radius: 16px;
+  background: linear-gradient(135deg, #3a1d6e, #8b5cf6 55%, #ff5a8a); color: #fff;
+  box-shadow: 0 10px 30px #8b5cf644;
+}
+.promo-text { display: flex; flex-direction: column; gap: 4px; }
+.promo-text strong { font-size: 19px; }
+.promo-text span { font-size: 13px; opacity: .92; }
+.promo-clock { display: flex; gap: 8px; }
+.promo-cell {
+  min-width: 62px; padding: 8px 6px; border-radius: 12px; text-align: center;
+  background: #0000004d; backdrop-filter: blur(4px);
+}
+.promo-cell b { display: block; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.promo-cell small { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; opacity: .85; }
+@media (max-width: 520px) {
+  .promo-banner { padding: 16px; }
+  .promo-clock { width: 100%; }
+  .promo-cell { flex: 1; min-width: 0; }
+}
+
+.plan-price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.plan-old { color: var(--muted); font-size: 16px; font-weight: 600; }
+.promo-off { padding: 3px 9px; border-radius: 20px; background: #ff5a6e; color: #fff; font-size: 12px; font-weight: 800; }
+.plan-locals { display: flex; flex-wrap: wrap; gap: 6px; }
+.local-chip {
+  padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+  background: #29213f; color: #c8b4ff; white-space: nowrap;
+}
+[data-theme="light"] .local-chip { background: #ece6ff; color: #5b2fd0; }
