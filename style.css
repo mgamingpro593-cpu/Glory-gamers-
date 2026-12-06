@@ -1189,3 +1189,179 @@ a.download-btn { display: block; text-align: center; }
   .hero-content .primary-btn { padding: 8px 14px; font-size: 12px; }
   .hero-content .tag { padding: 4px 9px; }
 }
+
+/* =====================================================================
+   THÈME ANIMÉ : fond vivant (lueurs, grille néon, particules) + détails animés
+   Tout est en CSS : s'applique à toutes les pages. Désactivé si l'appareil
+   demande moins d'animations. Pour retirer le thème : supprimer cette section.
+   ===================================================================== */
+:root {
+  --neon-pink: #ff4fa3;
+  --neon-blue: #00bfff;
+  --neon-purple: #8b5cf6;
+}
+
+/* --- Couche 1 : grandes lueurs qui dérivent (html::before) --- */
+html::before {
+  content: ""; position: fixed; inset: -30%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 34% at 20% 25%, #8b5cf655, transparent 70%),
+    radial-gradient(34% 30% at 80% 20%, #00bfff40, transparent 70%),
+    radial-gradient(40% 36% at 70% 80%, #ff4fa338, transparent 70%);
+  animation: auroraA 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+/* --- Couche 2 : lueurs qui dérivent en sens inverse (body::before) --- */
+body::before {
+  content: ""; position: fixed; inset: -30%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(30% 28% at 75% 45%, #8b5cf640, transparent 70%),
+    radial-gradient(32% 30% at 15% 75%, #00bfff33, transparent 70%),
+    radial-gradient(26% 24% at 45% 10%, #ff4fa32e, transparent 70%);
+  animation: auroraB 34s ease-in-out infinite alternate;
+  will-change: transform;
+}
+/* --- Couche 3 : grille néon en perspective qui avance (body::after) --- */
+body::after {
+  content: ""; position: fixed; left: -60%; right: -60%; bottom: 0; height: 55vh; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(#8b5cf680 1px, transparent 1px),
+    linear-gradient(90deg, #8b5cf680 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 85%);
+          mask-image: linear-gradient(to top, #000 0%, transparent 85%);
+  transform-origin: 50% 100%;
+  transform: perspective(420px) rotateX(62deg) translateY(0);
+  animation: gridRun 3.2s linear infinite;
+  will-change: transform;
+}
+/* --- Couche 4 : particules qui montent doucement (html::after) --- */
+html::after {
+  content: ""; position: fixed; left: 0; right: 0; top: 0; bottom: -700px; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 12% 18%, #ffffffcc, transparent 60%),
+    radial-gradient(2px 2px at 78% 42%, #00bfffcc, transparent 60%),
+    radial-gradient(3px 3px at 35% 66%, #c8b4ffcc, transparent 60%),
+    radial-gradient(2px 2px at 62% 88%, #ff7ab8cc, transparent 60%),
+    radial-gradient(2px 2px at 90% 10%, #ffffffaa, transparent 60%),
+    radial-gradient(3px 3px at 8% 92%, #00bfffaa, transparent 60%),
+    radial-gradient(2px 2px at 50% 35%, #ffffff99, transparent 60%);
+  background-size: 700px 700px;
+  animation: particlesUp 30s linear infinite;
+  will-change: transform;
+}
+
+@keyframes auroraA {
+  0%   { transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(5%, 4%, 0) rotate(12deg) scale(1.12); }
+  100% { transform: translate3d(-2%, 6%, 0) rotate(-8deg) scale(1.05); }
+}
+@keyframes auroraB {
+  0%   { transform: translate3d(5%, 4%, 0) rotate(0deg) scale(1.1); }
+  50%  { transform: translate3d(-6%, -2%, 0) rotate(-14deg) scale(1); }
+  100% { transform: translate3d(3%, -5%, 0) rotate(10deg) scale(1.15); }
+}
+@keyframes gridRun {
+  from { transform: perspective(420px) rotateX(62deg) translateY(0); }
+  to   { transform: perspective(420px) rotateX(62deg) translateY(64px); }
+}
+@keyframes particlesUp {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -700px, 0); }
+}
+
+/* --- Logo : dégradé qui défile --- */
+.logo span {
+  background: linear-gradient(90deg, #8b5cf6, #00bfff, #ff4fa3, #8b5cf6);
+  background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  animation: flowText 6s linear infinite;
+}
+@keyframes flowText { to { background-position: 300% 0; } }
+
+/* --- En-tête : filet lumineux animé en bas --- */
+.header::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, #8b5cf6, #00bfff, #ff4fa3, transparent);
+  background-size: 200% 100%;
+  animation: lineRun 5s linear infinite;
+}
+@keyframes lineRun { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* --- Titres : petit dégradé animé sur les mots-clés --- */
+.eyebrow { animation: eyebrowGlow 3.5s ease-in-out infinite alternate; }
+@keyframes eyebrowGlow { from { text-shadow: 0 0 0 transparent; } to { text-shadow: 0 0 12px #00bfffaa; } }
+
+/* --- Carrousel : halo qui pulse --- */
+.hero-card { animation: heroGlow 5s ease-in-out infinite alternate; }
+@keyframes heroGlow {
+  from { box-shadow: 0 0 0 1px #8b5cf655, 0 10px 40px #8b5cf626; }
+  to   { box-shadow: 0 0 0 1px #00bfff66, 0 10px 46px #00bfff30; }
+}
+.carousel-dots button.active { animation: dotPulse 2s ease-in-out infinite; }
+@keyframes dotPulse { 50% { box-shadow: 0 0 12px #8b5cf6; } }
+
+/* --- Cartes de jeux : apparition en cascade + reflet au survol --- */
+.game-card { animation: cardRise .6s cubic-bezier(.2, .8, .2, 1) both; position: relative; }
+.game-card:nth-child(2) { animation-delay: .06s; }
+.game-card:nth-child(3) { animation-delay: .12s; }
+.game-card:nth-child(4) { animation-delay: .18s; }
+.game-card:nth-child(n+5) { animation-delay: .24s; }
+@keyframes cardRise { from { opacity: 0; transform: translateY(26px) scale(.97); } to { opacity: 1; transform: none; } }
+.game-card:hover { border-color: #8b5cf6; box-shadow: 0 0 0 1px #8b5cf6aa, 0 12px 36px #8b5cf640, 0 0 28px #00bfff22; }
+.game-card::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, #ffffff22, transparent); transform: skewX(-18deg);
+}
+.game-card:hover::after { animation: shine .9s ease; }
+@keyframes shine { to { left: 130%; } }
+
+/* --- Boutons : reflet qui passe régulièrement --- */
+.primary-btn, .detail-download { position: relative; overflow: hidden; }
+.primary-btn::after, .detail-download::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 45%; left: -70%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, #ffffff55, transparent); transform: skewX(-20deg);
+  animation: btnShine 4.5s ease-in-out infinite;
+}
+@keyframes btnShine { 0%, 60% { left: -70%; } 100% { left: 140%; } }
+
+/* --- Catégorie active, bulle de discussion, cloche --- */
+.category.active { box-shadow: 0 0 16px #8b5cf688; }
+.chat-fab { animation: fabFloat 3.5s ease-in-out infinite; }
+@keyframes fabFloat { 0%, 100% { transform: translateY(0); box-shadow: 0 8px 24px #8b5cf655; } 50% { transform: translateY(-5px); box-shadow: 0 14px 30px #00bfff55; } }
+.chat-dot, .bell-dot { animation: ping 1.8s ease-in-out infinite; }
+@keyframes ping { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+.avatar-btn { animation: ringPulse 3s ease-in-out infinite; }
+@keyframes ringPulse { 0%, 100% { box-shadow: 0 0 0 0 #8b5cf600; } 50% { box-shadow: 0 0 0 6px #8b5cf633; } }
+
+/* --- Blocs de contenu : légèrement translucides pour laisser voir le fond --- */
+.admin-card, .plan-card, .about-section, .detail-meta div, .lab-card, .dc-wrap { background-color: #151526e6; }
+.about-section { background: linear-gradient(135deg, #17152be6, #102032e6); }
+
+/* --- Thème clair : fond animé plus doux, sans grille --- */
+[data-theme="light"] html::before,
+:root[data-theme="light"]::before {
+  background:
+    radial-gradient(38% 34% at 20% 25%, #8b5cf633, transparent 70%),
+    radial-gradient(34% 30% at 80% 20%, #00bfff2e, transparent 70%),
+    radial-gradient(40% 36% at 70% 80%, #ff4fa326, transparent 70%);
+}
+:root[data-theme="light"]::after { opacity: .5; }
+[data-theme="light"] body::before { opacity: .6; }
+[data-theme="light"] body::after { display: none; }
+[data-theme="light"] .admin-card, [data-theme="light"] .plan-card, [data-theme="light"] .lab-card,
+[data-theme="light"] .detail-meta div, [data-theme="light"] .dc-wrap { background-color: #ffffffee; }
+[data-theme="light"] .about-section { background: linear-gradient(135deg, #ece8ffee, #e2f1faee); }
+
+/* --- Appareils qui demandent moins d'animations --- */
+@media (prefers-reduced-motion: reduce) {
+  html::before, html::after, body::before, body::after,
+  .logo span, .header::after, .eyebrow, .hero-card, .carousel-dots button.active,
+  .game-card, .primary-btn::after, .detail-download::after, .chat-fab, .chat-dot, .bell-dot, .avatar-btn {
+    animation: none !important;
+  }
+}
+
+/* Texte du carrousel toujours blanc (il est posé sur la vidéo), même en thème clair */
+.hero-content, .hero-content h2 { color: #fff; }
