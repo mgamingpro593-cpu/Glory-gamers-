@@ -1487,3 +1487,59 @@ html::after {
 [data-theme="light"] .download-btn { background: #ece6ff; color: #5b2fd0; }
 [data-theme="light"] .feature { background: #ffffffaa; border-color: #dcdcea; }
 [data-theme="light"] .footer-links a { background: #ece6ff; color: #5b2fd0; border-color: #dcd0ff; }
+
+/* =====================================================================
+   VUES ACCUEIL / JEUX
+   ===================================================================== */
+body[data-view="games"] .hero-section,
+body[data-view="games"] .quick-grid,
+body[data-view="games"] .cta-games,
+body[data-view="games"] .about-section,
+body:not([data-view="games"]) .games-section { display: none; }
+
+.hero-section, .quick-grid, .cta-games, .about-section, .games-section { animation: viewIn .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(14px); } }
+
+.cta-games {
+  display: flex; align-items: center; gap: 14px; margin: 14px 6% 6px; padding: 16px 18px; border-radius: 20px;
+  background: linear-gradient(120deg, #6d3df0, #8b5cf6 45%, #00a8e8); color: #fff;
+  box-shadow: 0 12px 32px #8b5cf63d; transition: transform .25s, box-shadow .25s;
+}
+.cta-games:hover { transform: translateY(-3px); box-shadow: 0 16px 40px #8b5cf666; }
+.cta-games:active { transform: scale(.98); }
+.cta-ico { font-size: 28px; }
+.cta-text { flex: 1; min-width: 0; }
+.cta-text strong { display: block; font-size: 16px; }
+.cta-text small { display: block; margin-top: 2px; font-size: 12px; opacity: .85; }
+.cta-arrow { font-size: 30px; line-height: 1; }
+
+/* =====================================================================
+   FLUIDITÉ : on retire ce qui coûte cher à dessiner (flous, ombres animées)
+   ===================================================================== */
+.header { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(9, 9, 20, .96); }
+[data-theme="light"] .header { background: rgba(243, 243, 250, .97); }
+.hero-wrap .carousel-controls button { -webkit-backdrop-filter: none; backdrop-filter: none; background: #0a0a18cc; }
+.hero-card { animation: none; box-shadow: 0 0 0 1px #8b5cf655, 0 10px 40px #8b5cf626; }
+.carousel-dots button.active { animation: none; box-shadow: 0 0 10px #8b5cf6aa; }
+.avatar-btn { animation: none; }
+.chat-fab { animation: fabFloat 3.5s ease-in-out infinite; }
+@keyframes fabFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+/* cartes : l'animation d'entrée ne bloque plus l'effet de survol */
+.game-card { animation: cardRise .5s cubic-bezier(.2, .8, .2, 1) backwards; content-visibility: auto; contain-intrinsic-size: auto 330px; }
+
+/* reflets : uniquement des déplacements (transform), jamais de recalcul de mise en page */
+.primary-btn::after, .detail-download::after { left: 0; transform: translateX(-170%) skewX(-20deg); animation: btnShine 4.5s ease-in-out infinite; }
+@keyframes btnShine { 0%, 60% { transform: translateX(-170%) skewX(-20deg); } 100% { transform: translateX(340%) skewX(-20deg); } }
+.game-card::after { left: 0; transform: translateX(-170%) skewX(-18deg); }
+.game-card:hover::after { animation: shine .9s ease; }
+@keyframes shine { to { transform: translateX(380%) skewX(-18deg); } }
+
+/* parties du bas de page : dessinées seulement quand on s'en approche */
+.about-section, .footer { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+
+/* téléphone : fond animé allégé (une seule lueur, grille fixe, pas de particules) */
+@media (max-width: 700px), (pointer: coarse) {
+  body::before, html::after { display: none; }
+  body::after { animation: none; }
+}

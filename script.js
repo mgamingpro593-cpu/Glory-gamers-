@@ -24,12 +24,31 @@ document.querySelectorAll(".side-menu a").forEach(link => {
   link.addEventListener("click", closeMenu);
 });
 
+// VUES : « Accueil » (l'essentiel) et « Jeux » (la bibliothèque), pilotées par le lien (#home / #games)
+const GAME_HASHES = ["games", "categories"];
+
+function applyView(forceScroll) {
+  const id = location.hash.slice(1);
+  const view = GAME_HASHES.includes(id) ? "games" : "home";
+  const changed = document.body.dataset.view !== view;
+  document.body.dataset.view = view;
+  if (changed || forceScroll) {
+    const target = id && id !== "home" && !GAME_HASHES.includes(id) ? document.getElementById(id) : null;
+    if (target && target.offsetParent !== null) target.scrollIntoView();
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }
+}
+
+window.addEventListener("hashchange", () => applyView(false));
+applyView(true);
+
 // RECHERCHE
 const searchToggle = document.getElementById("searchToggle");
 const searchSection = document.getElementById("searchSection");
 const searchInput = document.getElementById("searchInput");
 
 searchToggle.addEventListener("click", () => {
+  if (document.body.dataset.view !== "games") location.hash = "#games"; // la recherche s'ouvre dans la bibliothèque
   searchSection.classList.toggle("visible");
 
   if (searchSection.classList.contains("visible")) {
@@ -120,6 +139,7 @@ function updateDots() {
 // Lit la vidéo affichée, met les autres en pause (et les remet au début).
 // On n'envoie un ordre que si l'état change : chaque ordre fait réapparaître l'icône pause/lecture de YouTube.
 function playCurrent() {
+  if (apiReady && inView && !players[currentSlide]) makePlayer(currentSlide);
   players.forEach((p, i) => {
     if (!p || !p.playVideo) return;
     try {
@@ -180,12 +200,15 @@ soundToggle.addEventListener("click", () => {
   playCurrent();
 });
 
-// On met en pause quand le carrousel n'est plus à l'écran
+// On met en pause quand le carrousel n'est plus à l'écran (autre vue, autre page) ; YouTube ne se charge qu'au premier affichage
 if ("IntersectionObserver" in window) {
   new IntersectionObserver(entries => {
     inView = entries[0].isIntersecting;
+    if (inView) loadYouTube();
     playCurrent();
   }, { threshold: 0.25 }).observe(carousel);
+} else {
+  loadYouTube();
 }
 
 // Le titre de chaque diapo est celui de sa propre vidéo (modifiable : data-title / data-sub sur l'article)
@@ -201,47 +224,59 @@ function labelSlide(i) {
   } catch (e) {}
 }
 
-// Lecteur YouTube
-window.onYouTubeIframeAPIReady = () => {
-  slides.forEach((slide, i) => {
-    const slot = slide.querySelector(".yt-slot");
-    const id = slide.dataset.video;
-    if (!slot || !id) return;
-    const vars = { autoplay: 0, mute: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, disablekb: 1, fs: 0, iv_load_policy: 3 };
-    if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
-    players[i] = new YT.Player(slot, {
-      videoId: id,
-      playerVars: vars,
-      events: {
-        onReady: e => { e.target.mute(); labelSlide(i); if (i === currentSlide) playCurrent(); },
-        onStateChange: e => {
-          labelSlide(i);
-          // la vidéo n'est visible que pendant la lecture : aucun bouton pause ni logo YouTube n'apparaît
-          // (affichée 1 s après le début de la lecture, pour laisser passer les icônes de démarrage)
-          clearTimeout(slide._reveal);
-          if (e.data === YT.PlayerState.PLAYING) {
-            slide._reveal = setTimeout(() => slide.classList.add("playing"), 1000);
-          } else if (e.data !== YT.PlayerState.BUFFERING) {
-            slide.classList.remove("playing");
-          }
-          // fin de la vidéo : on passe à la suivante toute seule
-          if (e.data === YT.PlayerState.ENDED && i === currentSlide) nextSlide();
-        },
-        // vidéo indisponible : on saute à la suivante
-        onError: () => { if (i === currentSlide) setTimeout(nextSlide, 1500); }
-      }
-    });
+// Lecteurs YouTube : un seul à la fois au départ (la suivante est préparée en arrière-plan) pour ne pas ralentir l'app
+let apiReady = false;
+let ytRequested = false;
+
+function makePlayer(i) {
+  const slide = slides[i];
+  const slot = slide && slide.querySelector(".yt-slot");
+  const id = slide && slide.dataset.video;
+  if (!slot || !id || players[i]) return;
+  const vars = { autoplay: 0, mute: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, disablekb: 1, fs: 0, iv_load_policy: 3 };
+  if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+  players[i] = new YT.Player(slot, {
+    videoId: id,
+    playerVars: vars,
+    events: {
+      onReady: e => { e.target.mute(); labelSlide(i); if (i === currentSlide) playCurrent(); },
+      onStateChange: e => {
+        labelSlide(i);
+        // la vidéo n'est visible que pendant la lecture : aucun bouton pause ni logo YouTube n'apparaît
+        // (affichée 1 s après le début de la lecture, pour laisser passer les icônes de démarrage)
+        clearTimeout(slide._reveal);
+        if (e.data === YT.PlayerState.PLAYING) {
+          slide._reveal = setTimeout(() => slide.classList.add("playing"), 1000);
+          // on prépare la vidéo suivante une fois celle-ci bien lancée
+          setTimeout(() => { if (apiReady) makePlayer((currentSlide + 1) % slides.length); }, 3000);
+        } else if (e.data !== YT.PlayerState.BUFFERING) {
+          slide.classList.remove("playing");
+        }
+        // fin de la vidéo : on passe à la suivante toute seule
+        if (e.data === YT.PlayerState.ENDED && i === currentSlide) nextSlide();
+      },
+      // vidéo indisponible : on saute à la suivante
+      onError: () => { if (i === currentSlide) setTimeout(nextSlide, 1500); }
+    }
   });
+}
+
+window.onYouTubeIframeAPIReady = () => {
+  apiReady = true;
+  playCurrent();
 };
 
-const ytScript = document.createElement("script");
-ytScript.src = "https://www.youtube.com/iframe_api";
-document.head.appendChild(ytScript);
-
-// Si YouTube ne se charge pas : les images défilent seules toutes les 6 secondes
-setTimeout(() => {
-  if (!players.length && slides.length > 1) setInterval(nextSlide, 6000);
-}, 6000);
+function loadYouTube() {
+  if (ytRequested) return;
+  ytRequested = true;
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
+  // Si YouTube ne se charge pas : les images défilent seules toutes les 6 secondes
+  setTimeout(() => {
+    if (!apiReady && slides.length > 1) setInterval(nextSlide, 6000);
+  }, 8000);
+}
 
 updateDots();
 
@@ -273,6 +308,7 @@ function renderGames(games) {
     }
     img.alt = game.name;
     img.loading = "lazy";
+    img.decoding = "async";
     const platform = document.createElement("span");
     platform.className = "game-platform";
     platform.textContent = String(game.platform || "").toUpperCase();
