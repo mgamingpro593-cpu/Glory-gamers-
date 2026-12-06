@@ -120,3 +120,12 @@
 
 // Enregistre le service worker (installation de l'application + notifications)
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
+// Barre de navigation flottante en bas de l'écran (chargée sur toutes les pages qui utilisent account.js)
+(function () {
+  if (window.__ggNav) return;
+  const s = document.createElement("script");
+  s.src = "nav.js";
+  s.defer = true;
+  document.head.appendChild(s);
+})();
