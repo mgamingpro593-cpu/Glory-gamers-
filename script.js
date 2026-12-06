@@ -85,12 +85,16 @@ categoryButtons.forEach(button => {
   });
 });
 
-// CARROUSEL
+// CARROUSEL : vidéos YouTube qui se lancent toutes seules (sans son) et défilent toutes seules
 const carousel = document.getElementById("carousel");
 const slides = Array.from(carousel.querySelectorAll(".hero-card"));
 const dotsContainer = document.getElementById("carouselDots");
+const soundToggle = document.getElementById("soundToggle");
 
 let currentSlide = 0;
+let muted = true;
+let inView = true;
+const players = [];
 
 slides.forEach((slide, index) => {
   const dot = document.createElement("button");
@@ -107,28 +111,112 @@ slides.forEach((slide, index) => {
 
 const dots = dotsContainer.querySelectorAll("button");
 
-function showSlide() {
-  carousel.scrollTo({
-    left: slides[currentSlide].offsetLeft - slides[0].offsetLeft,
-    behavior: "smooth"
-  });
-
+function updateDots() {
   dots.forEach((dot, index) => {
     dot.classList.toggle("active", index === currentSlide);
   });
 }
 
-document.getElementById("nextSlide").addEventListener("click", () => {
+// Lit la vidéo affichée, met les autres en pause (et les remet au début)
+function playCurrent() {
+  players.forEach((p, i) => {
+    if (!p || !p.playVideo) return;
+    try {
+      if (i === currentSlide && inView) {
+        if (muted) p.mute(); else p.unMute();
+        p.playVideo();
+      } else {
+        p.pauseVideo();
+        p.seekTo(0, true);
+      }
+    } catch (e) {}
+  });
+}
+
+function showSlide() {
+  carousel.scrollTo({
+    left: slides[currentSlide].offsetLeft - slides[0].offsetLeft,
+    behavior: "smooth"
+  });
+  updateDots();
+  playCurrent();
+}
+
+function nextSlide() {
   currentSlide = (currentSlide + 1) % slides.length;
   showSlide();
-});
+}
+
+document.getElementById("nextSlide").addEventListener("click", nextSlide);
 
 document.getElementById("previousSlide").addEventListener("click", () => {
   currentSlide = (currentSlide - 1 + slides.length) % slides.length;
   showSlide();
 });
 
-showSlide();
+// Glissement du doigt : on suit la diapositive affichée
+let scrollTimer;
+carousel.addEventListener("scroll", () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    const step = slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : carousel.clientWidth;
+    const i = Math.round(carousel.scrollLeft / step);
+    if (i >= 0 && i < slides.length && i !== currentSlide) {
+      currentSlide = i;
+      updateDots();
+      playCurrent();
+    }
+  }, 120);
+});
+
+// Bouton son (les navigateurs n'autorisent le démarrage automatique que sans son)
+soundToggle.addEventListener("click", () => {
+  muted = !muted;
+  soundToggle.textContent = muted ? "🔇" : "🔊";
+  soundToggle.setAttribute("aria-label", muted ? "Activer le son" : "Couper le son");
+  playCurrent();
+});
+
+// On met en pause quand le carrousel n'est plus à l'écran
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(entries => {
+    inView = entries[0].isIntersecting;
+    playCurrent();
+  }, { threshold: 0.25 }).observe(carousel);
+}
+
+// Lecteur YouTube
+window.onYouTubeIframeAPIReady = () => {
+  slides.forEach((slide, i) => {
+    const slot = slide.querySelector(".yt-slot");
+    const id = slide.dataset.video;
+    if (!slot || !id) return;
+    const vars = { autoplay: 0, mute: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, disablekb: 1, fs: 0, iv_load_policy: 3 };
+    if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+    players[i] = new YT.Player(slot, {
+      videoId: id,
+      playerVars: vars,
+      events: {
+        onReady: e => { e.target.mute(); if (i === currentSlide) playCurrent(); },
+        // fin de la vidéo : on passe à la suivante toute seule
+        onStateChange: e => { if (e.data === YT.PlayerState.ENDED && i === currentSlide) nextSlide(); },
+        // vidéo indisponible : on saute à la suivante
+        onError: () => { if (i === currentSlide) setTimeout(nextSlide, 1500); }
+      }
+    });
+  });
+};
+
+const ytScript = document.createElement("script");
+ytScript.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(ytScript);
+
+// Si YouTube ne se charge pas : les images défilent seules toutes les 6 secondes
+setTimeout(() => {
+  if (!players.length && slides.length > 1) setInterval(nextSlide, 6000);
+}, 6000);
+
+updateDots();
 
 // AFFICHAGE DES JEUX (liste de base + jeux ajoutés depuis l'espace admin)
 const gamesGrid = document.getElementById("gamesGrid");
