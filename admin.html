@@ -62,6 +62,13 @@
             <input name="version" maxlength="30" placeholder="1.0">
           </label>
 
+          <label class="full">Accès au jeu
+            <select name="access">
+              <option value="free">🆓 Gratuit : tout le monde peut télécharger</option>
+              <option value="premium">💎 Premium : réservé aux abonnés (Gamer Pro et Élite)</option>
+            </select>
+          </label>
+
           <p class="form-hint full">🧪 Configuration requise (utilisée par Game Labs pour vérifier la compatibilité du téléphone des visiteurs)</p>
           <label>Android minimum
             <input name="minAndroid" type="number" min="1" max="20" step="1" placeholder="Ex : 8">
@@ -178,6 +185,7 @@
 
   <script src="admin.js"></script>
   <script src="admin2.js"></script>
+  <script src="admin3.js"></script>
   <script src="notify.js" defer></script>
   <script type="module" src="auth.js"></script>
   <script src="account.js" defer></script>

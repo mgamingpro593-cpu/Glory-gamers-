@@ -308,6 +308,12 @@ function renderGames(games) {
     platform.className = "game-platform";
     platform.textContent = String(game.platform || "").toUpperCase();
     imageBox.append(img, platform);
+    if (game.premium) {
+      const lock = document.createElement("span");
+      lock.className = "game-lock";
+      lock.textContent = "💎 PREMIUM";
+      imageBox.appendChild(lock);
+    }
 
     const info = document.createElement("div");
     info.className = "game-info";
@@ -322,7 +328,10 @@ function renderGames(games) {
     const arrow = document.createElement("span");
     arrow.textContent = "›";
     link.appendChild(arrow);
-    info.append(title, genre, link);
+    const meta = document.createElement("p");
+    meta.className = "game-meta";
+    meta.hidden = true;
+    info.append(title, genre, meta, link);
 
     card.append(imageBox, info);
 
@@ -337,7 +346,35 @@ function renderGames(games) {
 
   gameCards = Array.from(gamesGrid.querySelectorAll(".game-card"));
   filterGames();
+  fillStats();
 }
+
+// Note moyenne et nombre de téléchargements sur chaque carte
+let gameStats = null;
+const shortCount = n => (n >= 1e6 ? (Math.round(n / 1e5) / 10).toLocaleString("fr-FR") + " M" : n >= 1e3 ? (Math.round(n / 100) / 10).toLocaleString("fr-FR") + " k" : String(n));
+
+function fillStats() {
+  if (!gameStats) return;
+  gameCards.forEach(card => {
+    const st = gameStats[card.dataset.id];
+    const meta = card.querySelector(".game-meta");
+    if (!st || !meta) return;
+    meta.textContent = "";
+    if (st.count) {
+      const star = document.createElement("span");
+      star.className = "gm-star";
+      star.textContent = "★ " + st.rating.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      meta.appendChild(star);
+    }
+    if (st.downloads) meta.appendChild(Object.assign(document.createElement("span"), { textContent: "⬇ " + shortCount(st.downloads) }));
+    meta.hidden = !meta.childNodes.length;
+  });
+}
+
+fetch("/api/gamestats", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+  .then(r => (r.ok ? r.json() : null))
+  .then(d => { if (d && d.stats) { gameStats = d.stats; fillStats(); } })
+  .catch(() => {});
 
 renderGames(GAMES);
 loadAllGames().then(renderGames);
