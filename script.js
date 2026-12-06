@@ -117,15 +117,18 @@ function updateDots() {
   });
 }
 
-// Lit la vidéo affichée, met les autres en pause (et les remet au début)
+// Lit la vidéo affichée, met les autres en pause (et les remet au début).
+// On n'envoie un ordre que si l'état change : chaque ordre fait réapparaître l'icône pause/lecture de YouTube.
 function playCurrent() {
   players.forEach((p, i) => {
     if (!p || !p.playVideo) return;
     try {
+      const st = p.getPlayerState();
+      const running = st === 1 || st === 3;
       if (i === currentSlide && inView) {
         if (muted) p.mute(); else p.unMute();
-        p.playVideo();
-      } else {
+        if (!running) p.playVideo();
+      } else if (running) {
         p.pauseVideo();
         p.seekTo(0, true);
       }
@@ -214,8 +217,13 @@ window.onYouTubeIframeAPIReady = () => {
         onStateChange: e => {
           labelSlide(i);
           // la vidéo n'est visible que pendant la lecture : aucun bouton pause ni logo YouTube n'apparaît
-          const on = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
-          slide.classList.toggle("playing", on);
+          // (affichée 1 s après le début de la lecture, pour laisser passer les icônes de démarrage)
+          clearTimeout(slide._reveal);
+          if (e.data === YT.PlayerState.PLAYING) {
+            slide._reveal = setTimeout(() => slide.classList.add("playing"), 1000);
+          } else if (e.data !== YT.PlayerState.BUFFERING) {
+            slide.classList.remove("playing");
+          }
           // fin de la vidéo : on passe à la suivante toute seule
           if (e.data === YT.PlayerState.ENDED && i === currentSlide) nextSlide();
         },

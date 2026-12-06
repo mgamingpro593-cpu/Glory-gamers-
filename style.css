@@ -1177,3 +1177,15 @@ a.download-btn { display: block; text-align: center; }
 #soundToggle { font-size: 18px; }
 .hero-content .vid-sub:empty { display: none; }
 .hero-content h2.vid-title { font-size: clamp(20px, 4.2vw, 40px); }
+
+/* Cadre 16:9 exact (la hauteur minimale d'avant le rendait trop haut sur téléphone) */
+.hero-card { min-height: 0; aspect-ratio: 16 / 9; }
+.hero-content h2.vid-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 600px) {
+  .hero-card { min-height: 0; }
+  .hero-content { padding: 14px 16px; }
+  .hero-content h2.vid-title { font-size: 18px; margin: 8px 0 10px; }
+  .hero-content .vid-sub { display: none; }
+  .hero-content .primary-btn { padding: 8px 14px; font-size: 12px; }
+  .hero-content .tag { padding: 4px 9px; }
+}
