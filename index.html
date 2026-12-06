@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-<body>
+<body data-view="home">
 
   <header class="header">
     <a href="#" class="logo">GLORY <span>GAMERS</span></a>
@@ -35,13 +35,12 @@
       <button id="menuClose" class="close-btn">✕</button>
     </div>
     <a href="#home">Accueil</a>
-    <a href="#popular">Jeux populaires</a>
+    <a href="#discover">Découvrir</a>
     <a href="#games">Tous les jeux</a>
     <a href="#categories">Catégories</a>
     <a href="labs.html">🧪 Game Labs</a>
     <a href="premium.html">💎 Abonnements</a>
     <a href="discussion.html">💬 Discussion</a>
-    <a href="#about">À propos</a>
     <span class="menu-title">Réseaux</span>
     <a href="https://t.me/glorygamers" target="_blank" rel="noopener">✈️ Telegram</a>
     <a href="https://whatsapp.com/channel/0029VbEDumm1t90b5Qr14008" target="_blank" rel="noopener">🟢 Chaîne WhatsApp</a>
@@ -56,11 +55,27 @@
         autocomplete="off">
     </section>
 
-    <section class="hero-section" id="popular">
+
+    <section class="welcome" id="welcome">
+      <span class="eyebrow">GLORY GAMERS</span>
+      <h1>Ton univers <span class="grad">gaming</span></h1>
+      <p>Découvre les nouveautés, télécharge tes jeux et rejoins la communauté.</p>
+      <div class="welcome-actions">
+        <a class="primary-btn" href="#discover">Découvrir</a>
+        <a class="ghost-btn" href="#games">Voir les jeux</a>
+      </div>
+      <div class="welcome-chips">
+        <a href="labs.html">🧪 Game Labs</a>
+        <a href="https://whatsapp.com/channel/0029VbEDumm1t90b5Qr14008" target="_blank" rel="noopener">🟢 WhatsApp</a>
+        <a href="https://t.me/glorygamers" target="_blank" rel="noopener">✈️ Telegram</a>
+      </div>
+    </section>
+
+    <section class="hero-section" id="discover">
       <div class="section-heading">
         <div>
           <span class="eyebrow">À NE PAS MANQUER</span>
-          <h1>Jeux populaires</h1>
+          <h1>Découvrir</h1>
         </div>
       </div>
 
@@ -108,18 +123,7 @@
       <div class="carousel-dots" id="carouselDots"></div>
     </section>
 
-    <section class="quick-grid" aria-label="Raccourcis">
-      <a class="quick-tile q-purple" href="labs.html"><span class="q-ico">🧪</span><span><strong>Game Labs</strong><small>Teste ton téléphone</small></span></a>
-      <a class="quick-tile q-blue" href="discussion.html"><span class="q-ico">💬</span><span><strong>Discussion</strong><small>Rejoins la commu</small></span></a>
-      <a class="quick-tile q-pink" href="premium.html"><span class="q-ico">💎</span><span><strong>Abonnements</strong><small>Zéro publicité</small></span></a>
-      <a class="quick-tile q-green" href="https://whatsapp.com/channel/0029VbEDumm1t90b5Qr14008" target="_blank" rel="noopener"><span class="q-ico">🟢</span><span><strong>WhatsApp</strong><small>Suis la chaîne</small></span></a>
-    </section>
 
-    <a class="cta-games" href="#games">
-      <span class="cta-ico">🎮</span>
-      <span class="cta-text"><strong>Parcourir tous les jeux</strong><small>Toute la bibliothèque, par catégorie</small></span>
-      <span class="cta-arrow">›</span>
-    </a>
 
     <section class="games-section" id="games">
       <div class="section-heading">
@@ -144,15 +148,6 @@
       <p class="no-results" id="noResults" hidden>Aucun jeu trouvé.</p>
     </section>
 
-    <section class="about-section" id="about">
-      <h2>Bienvenue chez Glory Gamers</h2>
-      <p>Ton espace dédié aux jeux vidéo, aux découvertes et aux aventures gaming.</p>
-      <div class="feature-grid">
-        <div class="feature"><span>⚡</span><strong>Téléchargement direct</strong><small>APK, OBB et DATA en quelques clics.</small></div>
-        <div class="feature"><span>🧪</span><strong>Game Labs</strong><small>Vérifie si le jeu tourne sur ton téléphone.</small></div>
-        <div class="feature"><span>💎</span><strong>Sans publicité</strong><small>Avec Gamer Pro ou Élite Gamers.</small></div>
-      </div>
-    </section>
 
   </main>
 

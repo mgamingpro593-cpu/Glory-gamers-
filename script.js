@@ -24,23 +24,18 @@ document.querySelectorAll(".side-menu a").forEach(link => {
   link.addEventListener("click", closeMenu);
 });
 
-// VUES : « Accueil » (l'essentiel) et « Jeux » (la bibliothèque), pilotées par le lien (#home / #games)
-const GAME_HASHES = ["games", "categories"];
+// VUES : Accueil (épuré) · Découvrir (jeux populaires) · Jeux (bibliothèque), pilotées par le lien (#home / #discover / #games)
+const VIEW_OF = { games: "games", categories: "games", discover: "discover", popular: "discover" };
 
-function applyView(forceScroll) {
-  const id = location.hash.slice(1);
-  const view = GAME_HASHES.includes(id) ? "games" : "home";
-  const changed = document.body.dataset.view !== view;
+function applyView() {
+  const view = VIEW_OF[location.hash.slice(1)] || "home";
+  if (document.body.dataset.view === view) return;
   document.body.dataset.view = view;
-  if (changed || forceScroll) {
-    const target = id && id !== "home" && !GAME_HASHES.includes(id) ? document.getElementById(id) : null;
-    if (target && target.offsetParent !== null) target.scrollIntoView();
-    else window.scrollTo({ top: 0, behavior: "instant" });
-  }
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-window.addEventListener("hashchange", () => applyView(false));
-applyView(true);
+window.addEventListener("hashchange", applyView);
+applyView();
 
 // RECHERCHE
 const searchToggle = document.getElementById("searchToggle");

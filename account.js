@@ -125,7 +125,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 (function () {
   if (window.__ggNav) return;
   const s = document.createElement("script");
-  s.src = "nav.js";
+  s.src = "nav.js?v=4";
   s.defer = true;
   document.head.appendChild(s);
 })();

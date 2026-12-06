@@ -10,27 +10,26 @@
 
   const svg = p => '<svg viewBox="0 0 24 24" aria-hidden="true">' + p + "</svg>";
   const ITEMS = [
-    { id: "home", label: "Accueil", href: onHome ? "#home" : "index.html",
+    { id: "home", label: "Accueil", href: onHome ? "#home" : "index.html#home",
       icon: svg('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>') },
+    { id: "discover", label: "Découvrir", href: onHome ? "#discover" : "index.html#discover",
+      icon: svg('<circle cx="12" cy="12" r="9"/><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1z"/>') },
     { id: "games", label: "Jeux", href: onHome ? "#games" : "index.html#games",
       icon: svg('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="18" cy="13.7" r=".9"/>') },
-    { id: "labs", label: "Labs", href: "labs.html",
-      icon: svg('<path d="M9.5 3h5M10.5 3v6L5 18.5A2 2 0 0 0 6.7 21.5h10.6A2 2 0 0 0 19 18.5L13.5 9V3"/><path d="M7.8 15h8.4"/>') },
-    { id: "chat", label: "Discussion", href: "discussion.html",
+    { id: "chat", label: "Discuter", href: "discussion.html",
       icon: svg('<path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/><path d="M8 10h8"/>') },
     { id: "premium", label: "Abonnement", href: "premium.html",
       icon: svg('<path d="M6.5 4h11l4 5.5L12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4l3 5.5L15 4M12 9.5v11"/>') }
   ];
 
-  const PAGE = { "index.html": "home", "game.html": "games", "labs.html": "labs", "discussion.html": "chat", "premium.html": "premium" };
+  const PAGE = { "game.html": "games", "discussion.html": "chat", "premium.html": "premium" };
 
   const css = `
 .gn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:80;width:min(440px,calc(100% - 24px));
   transform:translateX(-50%);animation:gnIn .7s cubic-bezier(.2,.9,.2,1) both;transition:transform .35s ease,opacity .25s}
 .gn.gn-hide{transform:translate(-50%,160%);opacity:0;pointer-events:none}
 .gn-track{position:relative;display:flex;padding:6px;border-radius:30px;
-  background:linear-gradient(180deg,#1b1b36d9,#101022e6);
-  -webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
+  background:linear-gradient(180deg,#1d1d3af5,#111124f8);
   border:1px solid #ffffff1f;box-shadow:0 14px 40px #000a,0 0 0 1px #8b5cf622,0 0 36px #8b5cf62e,inset 0 1px 0 #ffffff14}
 .gn-track::before{content:"";position:absolute;left:14%;right:14%;top:-1px;height:1px;pointer-events:none;
   background:linear-gradient(90deg,transparent,#00bfffcc,#8b5cf6,#ff4fa3cc,transparent)}
@@ -83,18 +82,13 @@ body.has-nav .dc-wrap{height:calc(100vh - 330px);min-height:340px}
     if (idx >= 0) ind.style.transform = "translateX(" + idx * 100 + "%)";
   }
 
-  // Page d'accueil : l'onglet suit le défilement (Accueil <-> Jeux)
+  // Page d'accueil : l'onglet affiché est toujours la vue réellement affichée (body[data-view])
   if (onHome) {
-    const games = document.getElementById("games");
-    let ticking = false;
-    const spy = () => {
-      ticking = false;
-      if (!games) return setActive("home");
-      setActive(games.getBoundingClientRect().top < window.innerHeight * 0.5 ? "games" : "home");
-    };
-    window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
-    window.addEventListener("hashchange", spy);
-    spy();
+    const hashView = { games: "games", categories: "games", discover: "discover", popular: "discover" };
+    const sync = () => setActive(document.body.dataset.view || hashView[location.hash.slice(1)] || "home");
+    new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ["data-view"] });
+    window.addEventListener("hashchange", () => setTimeout(sync, 0));
+    sync();
   } else {
     setActive(PAGE[file] || null);
   }
