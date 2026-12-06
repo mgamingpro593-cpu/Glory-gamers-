@@ -1160,14 +1160,20 @@ a.download-btn { display: block; text-align: center; }
 [data-theme="light"] .local-chip { background: #ece6ff; color: #5b2fd0; }
 
 /* ===== CARROUSEL VIDÉO (Jeux populaires) ===== */
-.hero-video { position: absolute; inset: 0; overflow: hidden; background: #080811; z-index: 0; pointer-events: none; }
+.hero-video { position: absolute; inset: 0; overflow: hidden; background: #080811; z-index: 0; pointer-events: none; container-type: size; }
+/* la vidéo remplit tout le cadre (sans bandes noires) et est agrandie pour cacher titre, logo et boutons YouTube */
 .hero-video iframe {
-  position: absolute; top: 50%; left: 50%; width: 100%; height: 100%; border: 0;
-  transform: translate(-50%, -50%) scale(1.35); pointer-events: none;
+  position: absolute; top: 50%; left: 50%; border: 0; pointer-events: none;
+  width: max(100%, 177.78cqh); height: max(100%, 56.25cqw);
+  transform: translate(-50%, -50%) scale(1.4);
+  opacity: 0; transition: opacity .6s;
 }
+.hero-card.playing .hero-video iframe { opacity: 1; }
 .hero-card::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, #080811 0%, #080811b3 38%, transparent 85%);
 }
 .hero-content { z-index: 2; }
 #soundToggle { font-size: 18px; }
+.hero-content .vid-sub:empty { display: none; }
+.hero-content h2.vid-title { font-size: clamp(20px, 4.2vw, 40px); }

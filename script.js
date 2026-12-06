@@ -185,6 +185,19 @@ if ("IntersectionObserver" in window) {
   }, { threshold: 0.25 }).observe(carousel);
 }
 
+// Le titre de chaque diapo est celui de sa propre vidéo (modifiable : data-title / data-sub sur l'article)
+function labelSlide(i) {
+  const slide = slides[i], p = players[i];
+  if (!slide || !p || !p.getVideoData) return;
+  try {
+    const d = p.getVideoData() || {};
+    const title = slide.dataset.title || d.title;
+    if (title) slide.querySelector(".vid-title").textContent = title;
+    const sub = slide.dataset.sub || (d.author ? "Bande-annonce · " + d.author : "");
+    if (sub) slide.querySelector(".vid-sub").textContent = sub;
+  } catch (e) {}
+}
+
 // Lecteur YouTube
 window.onYouTubeIframeAPIReady = () => {
   slides.forEach((slide, i) => {
@@ -197,9 +210,15 @@ window.onYouTubeIframeAPIReady = () => {
       videoId: id,
       playerVars: vars,
       events: {
-        onReady: e => { e.target.mute(); if (i === currentSlide) playCurrent(); },
-        // fin de la vidéo : on passe à la suivante toute seule
-        onStateChange: e => { if (e.data === YT.PlayerState.ENDED && i === currentSlide) nextSlide(); },
+        onReady: e => { e.target.mute(); labelSlide(i); if (i === currentSlide) playCurrent(); },
+        onStateChange: e => {
+          labelSlide(i);
+          // la vidéo n'est visible que pendant la lecture : aucun bouton pause ni logo YouTube n'apparaît
+          const on = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
+          slide.classList.toggle("playing", on);
+          // fin de la vidéo : on passe à la suivante toute seule
+          if (e.data === YT.PlayerState.ENDED && i === currentSlide) nextSlide();
+        },
         // vidéo indisponible : on saute à la suivante
         onError: () => { if (i === currentSlide) setTimeout(nextSlide, 1500); }
       }
