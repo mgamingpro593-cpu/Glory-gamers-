@@ -140,7 +140,8 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
     document.head.appendChild(l);
   };
   add("manifest", "manifest.json");
-  add("icon", "favicon.ico", { sizes: "any" });
-  add("icon", "icon-192.png", { type: "image/png", sizes: "192x192" });
-  add("apple-touch-icon", "apple-touch-icon.png");
+  add("icon", "/favicon-v2-48.png", { type: "image/png", sizes: "48x48" });
+  add("icon", "/favicon.ico?v=2", { sizes: "any" });
+  add("icon", "icon-v2-192.png", { type: "image/png", sizes: "192x192" });
+  add("apple-touch-icon", "apple-touch-icon-v2.png");
 })();
