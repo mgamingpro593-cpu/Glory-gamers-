@@ -85,13 +85,14 @@ function renderGame(game) {
       "</div>" +
 
       '<div class="gp-stats">' +
-        '<div class="gp-stat"><strong id="gpRating">–</strong><small id="gpRatingN">Aucun avis</small></div>' +
+        '<a class="gp-stat" href="#reviews"><strong id="gpRating">–</strong><small id="gpRatingN">Aucun avis</small></a>' +
         '<div class="gp-stat"><strong id="gpDl">–</strong><small>Téléchargés</small></div>' +
         '<div class="gp-stat"><strong>' + esc(game.size && game.size !== "-" ? game.size : "–") + "</strong><small>Taille</small></div>" +
         '<div class="gp-stat"><strong>' + esc(game.version || "–") + "</strong><small>Version</small></div>" +
       "</div>" +
 
       '<div class="gp-actions" id="gpActions"></div>' +
+      '<a class="gp-reviews-link" href="#reviews">⭐ Voir les avis des joueurs<span id="gpRvN"></span></a>' +
       '<a class="labs-link" href="labs.html?game=' + encodeURIComponent(game.id) + '">🧪 Vérifier la compatibilité avec mon téléphone</a>' +
     "</section>" +
 
@@ -136,6 +137,8 @@ function renderGame(game) {
     if (!node) return;
     node.textContent = count ? "★ " + avg.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–";
     $("gpRatingN").textContent = count ? count + (count > 1 ? " avis" : " avis") : "Aucun avis";
+    const rv = $("gpRvN");
+    if (rv) rv.textContent = count ? " (" + count + ")" : " · sois le premier";
   }
 
   fetch("/api/gamestats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: game.id }) })

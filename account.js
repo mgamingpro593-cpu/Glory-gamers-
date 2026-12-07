@@ -125,7 +125,22 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 (function () {
   if (window.__ggNav) return;
   const s = document.createElement("script");
-  s.src = "nav.js?v=4";
+  s.src = "nav.js?v=5";
   s.defer = true;
   document.head.appendChild(s);
+})();
+
+// Icône de l'application sur toutes les pages (onglet, écran d'accueil, application installée)
+(function ensureIcons() {
+  const add = (rel, href, extra) => {
+    if (document.querySelector('link[rel="' + rel + '"]' + (extra && extra.sizes ? '[sizes="' + extra.sizes + '"]' : ""))) return;
+    const l = document.createElement("link");
+    l.rel = rel; l.href = href;
+    if (extra) Object.keys(extra).forEach(k => l.setAttribute(k, extra[k]));
+    document.head.appendChild(l);
+  };
+  add("manifest", "manifest.json");
+  add("icon", "favicon.ico", { sizes: "any" });
+  add("icon", "icon-192.png", { type: "image/png", sizes: "192x192" });
+  add("apple-touch-icon", "apple-touch-icon.png");
 })();

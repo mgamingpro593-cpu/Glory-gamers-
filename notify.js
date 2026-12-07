@@ -145,7 +145,7 @@
   }
 
   async function showSystem(n) {
-    const options = { body: n.body || "", data: { url: n.url || "index.html" } };
+    const options = { body: n.body || "", icon: "icon-192.png", badge: "icon-192.png", data: { url: n.url || "index.html" } };
     try {
       if ("serviceWorker" in navigator) {
         const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("sw.js"));

@@ -1766,3 +1766,14 @@ body:not([data-view="games"]) .games-section { display: none; }
 [data-theme="light"] .rv-track { background: #e4e4f0; }
 [data-theme="light"] .game-meta { color: #55556f; }
 [data-theme="light"] .gp-shots button { border-color: #dcdcea; }
+
+/* ----- Accès rapide aux avis (page du jeu) ----- */
+a.gp-stat { display: block; color: inherit; transition: transform .2s, border-color .2s; }
+a.gp-stat:hover { transform: translateY(-2px); border-color: #ffc84a88; }
+.gp-reviews-link {
+  display: block; margin-top: 12px; padding: 13px; border-radius: 14px; text-align: center; font-weight: 700; font-size: 13px;
+  color: #ffd98a; background: #ffc84a1a; border: 1px solid #ffc84a55; transition: .2s;
+}
+.gp-reviews-link:hover { background: #ffc84a2e; }
+.gp-reviews-link + .labs-link { margin-top: 10px; }
+[data-theme="light"] .gp-reviews-link { color: #8a5a00; }
