@@ -7,7 +7,7 @@
   // ===== RÉGLAGES =====
   const AD_LINK = "https://ardance.org/4/cfd00f67c4c7385ff2c69b400955b213"; // pub ouverte au clic
   const AD_SCRIPT = "https://bellnewyork.org/14/3d34ad71de499262ce49bad8dbe75665"; // script de la régie
-  const COOLDOWN = 15; // secondes entre deux pubs (0 = pub à chaque clic)
+  const COOLDOWN = 3; // secondes avant que la pub se régénère (0 = pub à chaque clic)
   // ====================
 
   let active = false, last = 0;
