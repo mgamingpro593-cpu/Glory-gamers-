@@ -121,6 +121,15 @@
 // Enregistre le service worker (installation de l'application + notifications)
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
+// Publicités (forfait gratuit uniquement)
+(function () {
+  if (window.__ggPub) return;
+  const s = document.createElement("script");
+  s.src = "pub.js?v=1";
+  s.defer = true;
+  document.head.appendChild(s);
+})();
+
 // Barre de navigation flottante en bas de l'écran (chargée sur toutes les pages qui utilisent account.js)
 (function () {
   if (window.__ggNav) return;
