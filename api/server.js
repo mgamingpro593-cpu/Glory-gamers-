@@ -1,4 +1,4 @@
-// api/server.js : tout le serveur du site (games, image, notifications, status, me, users, support)
+// api/server.js : tout le serveur du site (games, image, notifications, status, me, users, support, chat, download, track, gamestats, reviews)
 const lib = (() => {
 const module = { exports: {} };
 const crypto = require("crypto");
@@ -185,6 +185,13 @@ module.exports = async (req, res) => {
       if (body.action === "delete") {
         const target = games.find(g => g.id === body.id);
         await setJson(KEY, games.filter(g => g.id !== body.id));
+        try {
+          await Promise.all([
+            redis(["DEL", "glory_rev:" + body.id, "glory_dlby:" + body.id]),
+            redis(["HDEL", "glory_dl", body.id]),
+            redis(["HDEL", "glory_rstat", body.id])
+          ]);
+        } catch (e) {}
         if (target) {
           const ids = [target.logo, target.cover].concat(target.screenshots || []).map(mediaId).filter(Boolean);
           await Promise.all([...new Set(ids)].map(id => redis(["DEL", "img:" + id])));
@@ -598,7 +605,134 @@ const download = guard(async (body, res) => {
   return res.status(200).json({ files });
 });
 
-return { me, users, support, online, chat, chatimg, download };
+// ===== TÉLÉCHARGEMENTS ET AVIS =====
+const DL = "glory_dl";                      // hash : id du jeu -> nombre de téléchargements
+const RSTAT = "glory_rstat";                // hash : id du jeu -> {sum, count} des notes
+const dlBy = id => "glory_dlby:" + id;      // set : e-mails des joueurs qui ont téléchargé ce jeu
+const revKey = id => "glory_rev:" + id;     // hash : e-mail -> avis
+const GAME_ID = /^[a-z0-9-]{1,60}$/;
+const toObj = raw => {
+  if (Array.isArray(raw)) { const o = {}; for (let i = 0; i < raw.length; i += 2) o[raw[i]] = raw[i + 1]; return o; }
+  return raw || {};
+};
+const rid = email => mac("rid:" + email).slice(0, 12);
+
+async function findGame(id) {
+  if (!GAME_ID.test(String(id || ""))) return null;
+  const games = await getJson("glory_games", []);
+  return games.find(g => g.id === id) || null;
+}
+
+async function ratingOf(id) {
+  let st = { sum: 0, count: 0 };
+  try { const raw = await redis(["HGET", RSTAT, id]); if (raw) st = JSON.parse(raw); } catch (e) {}
+  return { rating: st.count ? Math.round((st.sum / st.count) * 10) / 10 : 0, count: st.count || 0 };
+}
+
+async function recompute(id) {
+  let sum = 0, count = 0;
+  Object.values(toObj(await redis(["HGETALL", revKey(id)]))).forEach(v => {
+    try { const r = JSON.parse(v); if (r.rating) { sum += r.rating; count++; } } catch (e) {}
+  });
+  await redis(["HSET", RSTAT, id, JSON.stringify({ sum, count })]);
+  return ratingOf(id);
+}
+
+// /api/track : un joueur connecté a lancé un téléchargement (chaque clic est compté)
+const track = guard(async (body, res) => {
+  const id = String(body.id || "");
+  const game = await findGame(id);
+  if (!game) return res.status(404).json({ error: "Jeu introuvable." });
+  const who = await identify(body);
+  if (!who) return res.status(401).json({ error: "Connexion requise : reconnecte-toi avec Google." });
+  if (game.premium) {
+    const u = await getUser(who.email);
+    if (planOf(u || { email: who.email }) === "free") return res.status(403).json({ error: "Ce jeu est réservé aux abonnés Premium." });
+  }
+  // Chaque clic de téléchargement compte (seul un double-clic en moins de 2 s est ignoré)
+  const first = await redis(["SET", "glory_dlrl:" + id + ":" + who.email, "1", "EX", "2", "NX"]);
+  await redis(["SADD", dlBy(id), who.email]);
+  const downloads = first ? Number(await redis(["HINCRBY", DL, id, "1"])) : Number(await redis(["HGET", DL, id])) || 0;
+  return res.status(200).json({ ok: true, counted: !!first, downloads });
+});
+
+// /api/gamestats : nombre de téléchargements et note moyenne (public). Avec "id" : un jeu ; sans : tous.
+const gamestats = guard(async (body, res) => {
+  const dl = toObj(await redis(["HGETALL", DL]));
+  const rs = toObj(await redis(["HGETALL", RSTAT]));
+  const one = k => {
+    let s = { sum: 0, count: 0 };
+    try { if (rs[k]) s = JSON.parse(rs[k]); } catch (e) {}
+    return { downloads: Number(dl[k]) || 0, rating: s.count ? Math.round((s.sum / s.count) * 10) / 10 : 0, count: s.count || 0 };
+  };
+  if (body.id) return res.status(200).json(one(String(body.id)));
+  const out = {};
+  new Set([...Object.keys(dl), ...Object.keys(rs)]).forEach(k => { out[k] = one(k); });
+  return res.status(200).json({ stats: out });
+});
+
+// /api/reviews : avis des joueurs (lecture libre ; seuls ceux qui ont téléchargé le jeu peuvent noter)
+const reviews = guard(async (body, res) => {
+  const id = String(body.id || "");
+  if (!(await findGame(id))) return res.status(404).json({ error: "Jeu introuvable." });
+  const key = revKey(id);
+
+  if (body.action === "list") {
+    const who = await identify(body);
+    let items = [];
+    Object.values(toObj(await redis(["HGETALL", key]))).forEach(v => { try { items.push(JSON.parse(v)); } catch (e) {} });
+    items.sort((a, b) => b.createdAt - a.createdAt);
+    items = items.slice(0, 100);
+    const emails = items.map(r => r.email);
+    const found = emails.length ? (await redis(["HMGET", USERS, ...emails])) || [] : [];
+    const out = items.map((r, i) => {
+      let u = null;
+      try { u = found[i] ? JSON.parse(found[i]) : null; } catch (e) {}
+      return {
+        rid: rid(r.email), name: r.name, rating: r.rating, text: r.text, createdAt: r.createdAt,
+        plan: planOf(u || { email: r.email }), badgeColor: (u && u.badgeColor) || "blue", mine: !!who && r.email === who.email
+      };
+    });
+    const st = await ratingOf(id);
+    const canReview = !!who && Number(await redis(["SISMEMBER", dlBy(id), who.email])) === 1;
+    return res.status(200).json({ loggedIn: !!who, canReview, rating: st.rating, count: st.count, reviews: out });
+  }
+
+  if (body.action === "send") {
+    const who = await identify(body);
+    if (!who) return res.status(401).json({ error: "Connexion requise : reconnecte-toi avec Google." });
+    const rating = Math.round(Number(body.rating));
+    if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ error: "Choisis une note de 1 à 5 étoiles." });
+    if (Number(await redis(["SISMEMBER", dlBy(id), who.email])) !== 1) {
+      return res.status(403).json({ error: "Télécharge d'abord le jeu : seuls les joueurs qui l'ont téléchargé peuvent donner leur avis." });
+    }
+    const free = await redis(["SET", "glory_rlrev:" + who.email, "1", "EX", "5", "NX"]);
+    if (!free) return res.status(429).json({ error: "Doucement : réessaie dans quelques secondes." });
+    const u = await getUser(who.email);
+    let created = Date.now();
+    try { const prev = await redis(["HGET", key, who.email]); if (prev) created = JSON.parse(prev).createdAt || created; } catch (e) {}
+    const item = {
+      email: who.email, name: text(who.name || (u && u.name) || who.email.split("@")[0], 40),
+      rating, text: text(body.text, 500), createdAt: created, updatedAt: Date.now()
+    };
+    await redis(["HSET", key, who.email, JSON.stringify(item)]);
+    return res.status(200).json(Object.assign({ ok: true }, await recompute(id)));
+  }
+
+  if (body.action === "delete") {
+    const who = await identify(body);
+    const isAdmin = await verifyAdmin(body.idToken);
+    if (!who && !isAdmin) return res.status(401).json({ error: "Connexion requise." });
+    const hit = Object.keys(toObj(await redis(["HGETALL", key]))).find(em => rid(em) === String(body.rid || ""));
+    if (!hit) return res.status(404).json({ error: "Avis introuvable." });
+    if (!isAdmin && !(who && who.email === hit)) return res.status(403).json({ error: "Tu ne peux supprimer que ton propre avis." });
+    await redis(["HDEL", key, hit]);
+    return res.status(200).json(Object.assign({ ok: true }, await recompute(id)));
+  }
+  return res.status(400).json({ error: "Action inconnue." });
+});
+
+return { me, users, support, online, chat, chatimg, download, track, gamestats, reviews };
 })();
 const handlers = {
   games: handleGames,
@@ -611,7 +745,10 @@ const handlers = {
   online: extra.online,
   chat: extra.chat,
   chatimg: extra.chatimg,
-  download: extra.download
+  download: extra.download,
+  track: extra.track,
+  gamestats: extra.gamestats,
+  reviews: extra.reviews
 };
 module.exports = async (req, res) => {
   const name = String((req.query && req.query.name) || "");
