@@ -1,5 +1,5 @@
 // ESPACE PROFIL : nom, photo, langue, thème
-const ADMIN_EMAIL = "glorylvz985@gmail.com";
+const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"];
 
 const gate = document.getElementById("profileGate");
 const panel = document.getElementById("profilePanel");
@@ -94,7 +94,7 @@ function checkAccess() {
   renderAvatar(user, profile);
   langSelect.value = Prefs.getLang();
   themeSelect.value = Prefs.getTheme();
-  adminCard.hidden = (user.email || "").toLowerCase() !== ADMIN_EMAIL;
+  adminCard.hidden = !ADMINS.includes((user.email || "").toLowerCase());
 }
 
 // ---------- Nom ----------

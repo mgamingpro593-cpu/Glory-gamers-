@@ -3,7 +3,7 @@ const root = document.getElementById("gameDetail");
 const id = new URLSearchParams(window.location.search).get("id");
 
 const MEDIA_RE = /^\/api\/image\?id=[a-f0-9]{32}$/;
-const ADMIN_EMAIL = "glorylvz985@gmail.com"; // confort d'affichage : la suppression est vérifiée côté serveur
+const ADMIN_EMAILS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"]; // confort d'affichage : la suppression est vérifiée côté serveur
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = u => (/^https?:\/\//i.test(String(u || "")) ? String(u) : "");
@@ -329,7 +329,7 @@ function renderGame(game) {
     // Liste
     const list = h("div", "rv-list");
     const user = window.Auth && Auth.getUser();
-    const isAdmin = !!user && String(user.email || "").toLowerCase() === ADMIN_EMAIL;
+    const isAdmin = !!user && ADMIN_EMAILS.includes(String(user.email || "").toLowerCase());
     d.reviews.forEach(r => {
       const item = h("article", "rv-item");
       const head = h("div", "rv-head");

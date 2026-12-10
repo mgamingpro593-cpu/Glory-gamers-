@@ -3,7 +3,8 @@ const lib = (() => {
 const module = { exports: {} };
 const crypto = require("crypto");
 const CLIENT_ID = "260988431647-adjv3rtfn9jli63qdvo44gjbb41afudm.apps.googleusercontent.com";
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "glorylvz985@gmail.com").toLowerCase();
+const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"].concat(String(process.env.ADMIN_EMAIL || "").split(",")).map(s => s.trim().toLowerCase()).filter(Boolean);
+const isAdminEmail = e => ADMINS.includes(String(e || "").toLowerCase());
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const hasDb = Boolean(REDIS_URL && REDIS_TOKEN);
@@ -42,7 +43,7 @@ async function inspectAdmin(idToken) {
   if (t.aud !== CLIENT_ID) return { ok: false, reason: "le jeton ne vient pas du bon ID client Google." };
   if (String(t.email_verified) !== "true") return { ok: false, reason: "l'adresse e-mail du compte n'est pas vérifiée par Google." };
   if (Number(t.exp) * 1000 <= Date.now()) return { ok: false, reason: "session expirée. Déconnecte-toi puis reconnecte-toi." };
-  if (String(t.email || "").toLowerCase() !== ADMIN_EMAIL) return { ok: false, reason: "le compte " + (t.email || "?") + " n'est pas autorisé." };
+  if (!isAdminEmail(t.email)) return { ok: false, reason: "le compte " + (t.email || "?") + " n'est pas autorisé." };
   return { ok: true, reason: "" };
 }
 async function verifyAdmin(idToken) {
@@ -333,8 +334,7 @@ const { CLIENT_ID, hasDb, redis, getJson, setJson, verifyAdmin, text, readBody }
 const USERS = "glory_users";
 const SUPPORT = "glory_support";
 const SECRET = process.env.SESSION_SECRET || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "glory";
-const OWNER = (process.env.ADMIN_EMAIL || "glorylvz985@gmail.com").toLowerCase();
-const isOwner = u => !!u && String(u.email || "").toLowerCase() === OWNER;
+const isOwner = u => !!u && isAdminEmail(u.email);
 const COLORS = ["blue", "green", "black"];
 const mac = s => crypto.createHmac("sha256", SECRET).update(s).digest("hex");
 function makeSession(email) {
@@ -638,7 +638,7 @@ async function recompute(id) {
   return ratingOf(id);
 }
 
-// /api/track : un joueur connecté a lancé un téléchargement (compté 1 fois par joueur et par jour)
+// /api/track : un joueur connecté a lancé un téléchargement (chaque clic est compté)
 const track = guard(async (body, res) => {
   const id = String(body.id || "");
   const game = await findGame(id);
@@ -649,7 +649,8 @@ const track = guard(async (body, res) => {
     const u = await getUser(who.email);
     if (planOf(u || { email: who.email }) === "free") return res.status(403).json({ error: "Ce jeu est réservé aux abonnés Premium." });
   }
-  const first = await redis(["SET", "glory_dlrl:" + id + ":" + who.email, "1", "EX", "86400", "NX"]);
+  // Chaque clic de téléchargement compte (seul un double-clic en moins de 2 s est ignoré)
+  const first = await redis(["SET", "glory_dlrl:" + id + ":" + who.email, "1", "EX", "2", "NX"]);
   await redis(["SADD", dlBy(id), who.email]);
   const downloads = first ? Number(await redis(["HINCRBY", DL, id, "1"])) : Number(await redis(["HGET", DL, id])) || 0;
   return res.status(200).json({ ok: true, counted: !!first, downloads });

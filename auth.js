@@ -31,8 +31,8 @@ const auth = configured ? getAuth(initializeApp(firebaseConfig)) : null;
 const GOOGLE_CLIENT_ID = "260988431647-adjv3rtfn9jli63qdvo44gjbb41afudm.apps.googleusercontent.com";
 const useGis = !configured && !!GOOGLE_CLIENT_ID;
 const SESSION_KEY = "glory_gamers_user";
-const ADMIN_EMAIL = "glorylvz985@gmail.com"; // simple confort d'affichage : la vraie vérification se fait côté serveur
-const isAdmin = u => !!u && (u.email || "").toLowerCase() === ADMIN_EMAIL;
+const ADMIN_EMAILS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"]; // simple confort d'affichage : la vraie vérification se fait côté serveur
+const isAdmin = u => !!u && ADMIN_EMAILS.includes((u.email || "").toLowerCase());
 
 let currentUser = null;
 let authReady = !configured;
