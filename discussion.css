@@ -83,3 +83,12 @@
 .dc-card .dc-preview button{background:#ef4444}
 .dc-card .dc-head button{margin-left:0}
 [data-theme="light"] .dc-card .dc-form textarea{background:#fff}
+
+/* sujets lancés par l'équipe */
+.dc-staff{font-style:normal;font-size:9px;font-weight:800;letter-spacing:.6px;padding:2px 6px;border-radius:8px;color:#fff;background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.dc-msg.topic{max-width:100%;align-self:stretch;grid-template-columns:34px minmax(0,1fr)}
+.dc-card .dc-msg.topic .dc-text{border-radius:16px;background:linear-gradient(135deg,rgba(245,158,11,.2),rgba(236,72,153,.18));border:1px solid rgba(245,158,11,.45);color:#fff;font-size:15.5px;font-weight:600}
+.dc-msg.topic.me .dc-text{background:linear-gradient(135deg,rgba(245,158,11,.25),rgba(139,92,246,.3))}
+.dc-kicker{display:inline-block;margin-bottom:4px;font-size:10.5px;font-weight:800;letter-spacing:.8px;color:#fbbf24}
+.dc-topic{display:flex;align-items:center;gap:8px;padding:6px 16px 0;font-size:12.5px;font-weight:600;color:#fbbf24;cursor:pointer}
+.dc-topic[hidden]{display:none}

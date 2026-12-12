@@ -17,7 +17,7 @@
   <title>Glory Gamers - Discussion</title>
   <script src="prefs.js"></script>
   <link rel="stylesheet" href="style.css?v=8">
-  <link rel="stylesheet" href="discussion.css?v=1">
+  <link rel="stylesheet" href="discussion.css?v=2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -47,6 +47,7 @@
         <button type="button" id="dcLoginBtn">Se connecter</button>
       </div>
 
+      <label class="dc-topic" id="dcTopicWrap" hidden><input type="checkbox" id="dcTopic"> 📌 Lancer un sujet de discussion</label>
       <div class="dc-preview" id="dcPreview" hidden></div>
       <form class="dc-form" id="dcForm" hidden>
         <button type="button" class="dc-photo" id="dcPhotoBtn" aria-label="Ajouter une photo">
@@ -64,7 +65,7 @@
   <script src="games.js"></script>
   <script type="module" src="auth.js"></script>
   <script src="account.js?v=8" defer></script>
-  <script src="discussion.js?v=2" defer></script>
+  <script src="discussion.js?v=3" defer></script>
   <script>
     window.addEventListener("load", function () {
       if (window.Auth) return;

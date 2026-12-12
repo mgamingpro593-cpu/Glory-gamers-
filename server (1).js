@@ -581,6 +581,7 @@ const chat = guard(async (body, res) => {
       seq: items.length ? items[items.length - 1].n : after,
       messages: items.map(m => ({
         n: m.n, id: m.id, name: m.name, text: m.text, image: m.image || "", createdAt: m.createdAt,
+        topic: !!m.topic, staff: isAdminEmail(m.email),
         plan: info[m.email].plan, badgeColor: info[m.email].color, mine: !!mine && m.email === mine
       }))
     });
@@ -598,7 +599,8 @@ const chat = guard(async (body, res) => {
     const n = Number(await redis(["INCR", CHAT_SEQ]));
     const item = {
       n, id: n.toString(36) + Math.random().toString(36).slice(2, 6), email: who.email,
-      name: text(who.name || (u && u.name) || who.email.split("@")[0], 40), text: msg, image, createdAt: Date.now()
+      name: text(who.name || (u && u.name) || who.email.split("@")[0], 40), text: msg, image, createdAt: Date.now(),
+      topic: !!body.topic && isAdminEmail(who.email) // « sujet de discussion » : réservé à l'équipe
     };
     await redis(["LPUSH", CHAT, JSON.stringify(item)]);
     await redis(["LTRIM", CHAT, "0", "199"]);

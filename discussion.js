@@ -10,6 +10,8 @@
   const note = document.getElementById("dcNote");
   const notifBtn = document.getElementById("dcNotif");
   const login = document.getElementById("dcLogin");
+  const topicBox = document.getElementById("dcTopic");
+  const topicWrap = document.getElementById("dcTopicWrap");
   const READ = "gg_chat_read", NOTIFIED = "gg_chat_notified";
   const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"]; // confort d'affichage : la suppression est vérifiée côté serveur
   const IMG_RE = /^\/api\/image\?id=[a-f0-9]{32}$/;
@@ -47,7 +49,7 @@
       list.appendChild(sep);
     }
     const row = document.createElement("div");
-    row.className = "dc-msg" + (m.mine ? " me" : "");
+    row.className = "dc-msg" + (m.mine ? " me" : "") + (m.topic ? " topic" : "");
     if (!m.mine) {
       const av = document.createElement("div");
       av.className = "dc-av";
@@ -65,6 +67,12 @@
     if (badge) name.appendChild(badge);
     const t = document.createElement("small");
     t.textContent = when(m.createdAt);
+    if (m.staff) {
+      const tag = document.createElement("em");
+      tag.className = "dc-staff";
+      tag.textContent = "ÉQUIPE";
+      name.appendChild(tag);
+    }
     head.append(name, t);
 
     if (isAdmin()) {
@@ -82,7 +90,14 @@
     if (m.text) {
       const p = document.createElement("div");
       p.className = "dc-text";
-      p.textContent = m.text;
+      if (m.topic) {
+        const k = document.createElement("span");
+        k.className = "dc-kicker";
+        k.textContent = "📌 SUJET DE DISCUSSION";
+        p.appendChild(k);
+        p.appendChild(document.createElement("br"));
+      }
+      p.appendChild(document.createTextNode(m.text));
       row.appendChild(p);
     }
     if (IMG_RE.test(m.image || "")) {
@@ -230,7 +245,8 @@
     sendBtn.disabled = true;
     showNote("");
     try {
-      await Account.api("/api/chat", { action: "send", text, image });
+      await Account.api("/api/chat", { action: "send", text, image, topic: !!(topicBox && topicBox.checked && isAdmin()) });
+      if (topicBox) topicBox.checked = false;
       input.value = "";
       input.style.height = "auto";
       clearPhoto();
@@ -252,6 +268,7 @@
     const on = !!user();
     form.hidden = !on;
     login.hidden = on;
+    if (topicWrap) topicWrap.hidden = !(on && isAdmin());
   }
 
   function refreshNotif() {
