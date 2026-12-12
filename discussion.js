@@ -11,13 +11,13 @@
   const notifBtn = document.getElementById("dcNotif");
   const login = document.getElementById("dcLogin");
   const READ = "gg_chat_read", NOTIFIED = "gg_chat_notified";
-  const ADMIN = "glorylvz985@gmail.com"; // confort d'affichage : la suppression est vérifiée côté serveur
+  const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"]; // confort d'affichage : la suppression est vérifiée côté serveur
   const IMG_RE = /^\/api\/image\?id=[a-f0-9]{32}$/;
 
   let lastN = 0, busy = false, started = false, stick = true, image = "", uploading = false;
 
   const user = () => (window.Auth && Auth.getUser()) || null;
-  const isAdmin = () => { const u = user(); return !!u && String(u.email || "").toLowerCase() === ADMIN; };
+  const isAdmin = () => { const u = user(); return !!u && ADMINS.includes(String(u.email || "").toLowerCase()); };
   const save = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
 
   function showNote(text) { note.textContent = text; note.hidden = !text; }
@@ -28,9 +28,35 @@
     return d.toDateString() === new Date().toDateString() ? hm : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + hm;
   }
 
+  let lastDay = "";
+  const COLORS = ["#8b5cf6", "#ec4899", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#6366f1", "#14b8a6"];
+  function dayLabel(ms) {
+    const d = new Date(ms), now = new Date(), y = new Date(Date.now() - 86400000);
+    if (d.toDateString() === now.toDateString()) return "Aujourd'hui";
+    if (d.toDateString() === y.toDateString()) return "Hier";
+    return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  }
+
   function addMessage(m) {
+    const day = new Date(m.createdAt).toDateString();
+    if (day !== lastDay) {
+      lastDay = day;
+      const sep = document.createElement("div");
+      sep.className = "dc-day";
+      sep.textContent = dayLabel(m.createdAt);
+      list.appendChild(sep);
+    }
     const row = document.createElement("div");
     row.className = "dc-msg" + (m.mine ? " me" : "");
+    if (!m.mine) {
+      const av = document.createElement("div");
+      av.className = "dc-av";
+      const nm = String(m.name || "Joueur");
+      av.textContent = nm.trim().charAt(0).toUpperCase() || "J";
+      let h = 0; for (const ch of nm) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      av.style.setProperty("--c", COLORS[h % COLORS.length]);
+      row.appendChild(av);
+    }
     const head = document.createElement("div");
     head.className = "dc-head";
     const name = document.createElement("strong");
@@ -206,6 +232,7 @@
     try {
       await Account.api("/api/chat", { action: "send", text, image });
       input.value = "";
+      input.style.height = "auto";
       clearPhoto();
       stick = true;
       await poll();
@@ -215,6 +242,7 @@
     sendBtn.disabled = false;
   });
 
+  input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; });
   input.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && window.innerWidth > 700) { e.preventDefault(); form.requestSubmit(); }
   });
@@ -239,6 +267,7 @@
   window.addEventListener("auth-changed", () => {
     refreshAuth();
     list.innerHTML = "";
+    lastDay = "";
     lastN = 0;
     started = false;
     poll();
