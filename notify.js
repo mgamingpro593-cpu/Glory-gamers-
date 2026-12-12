@@ -141,11 +141,32 @@
   async function askPermission() {
     if (!("Notification" in window)) return;
     try { await Notification.requestPermission(); } catch (e) {}
+    subscribePush();
     renderPanel();
   }
 
+  // Abonnement aux notifications « push » : elles arrivent même quand l'application est fermée
+  async function subscribePush() {
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("sw.js"));
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const k = (await (await fetch("/api/push")).json()).key;
+        const pad = "=".repeat((4 - (k.length % 4)) % 4);
+        const raw = atob((k + pad).replace(/-/g, "+").replace(/_/g, "/"));
+        const key = Uint8Array.from(raw, c => c.charCodeAt(0));
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+      await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+    } catch (e) {}
+  }
+  subscribePush();
+
   async function showSystem(n) {
-    const options = { body: n.body || "", icon: "icon-192.png", badge: "icon-192.png", data: { url: n.url || "index.html" } };
+    const options = { body: n.body || "", icon: "icon-v2-192.png", badge: "icon-v2-192.png", data: { url: n.url || "index.html" } };
     try {
       if ("serviceWorker" in navigator) {
         const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register("sw.js"));
