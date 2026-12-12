@@ -151,7 +151,7 @@ async function sendPush() {
 }
 module.exports = {
   CLIENT_ID, hasDb, redis, getJson, setJson, verifyAdmin, inspectAdmin, text, cleanUrl, cleanMedia, mediaId,
-  cleanLink, num, readBody, slug, pushNotification, NOTIF_KEY, vapid, subId, PUSH_KEY
+  cleanLink, num, readBody, slug, pushNotification, NOTIF_KEY, vapid, subId, PUSH_KEY, isAdminEmail
 };
 return module.exports;
 })();
@@ -377,7 +377,7 @@ return module.exports;
 })();
 const extra = (() => {
 const crypto = require("crypto");
-const { CLIENT_ID, hasDb, redis, getJson, setJson, verifyAdmin, text, readBody } = lib;
+const { CLIENT_ID, hasDb, redis, getJson, setJson, verifyAdmin, text, readBody, isAdminEmail } = lib;
 const USERS = "glory_users";
 const SUPPORT = "glory_support";
 const SECRET = process.env.SESSION_SECRET || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "glory";
