@@ -3,7 +3,8 @@ const lib = (() => {
 const module = { exports: {} };
 const crypto = require("crypto");
 const CLIENT_ID = "260988431647-adjv3rtfn9jli63qdvo44gjbb41afudm.apps.googleusercontent.com";
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "glorylvz985@gmail.com").toLowerCase();
+const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"].concat(String(process.env.ADMIN_EMAIL || "").split(",")).map(s => s.trim().toLowerCase()).filter(Boolean);
+const isAdminEmail = e => ADMINS.includes(String(e || "").toLowerCase());
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const hasDb = Boolean(REDIS_URL && REDIS_TOKEN);
@@ -42,7 +43,7 @@ async function inspectAdmin(idToken) {
   if (t.aud !== CLIENT_ID) return { ok: false, reason: "le jeton ne vient pas du bon ID client Google." };
   if (String(t.email_verified) !== "true") return { ok: false, reason: "l'adresse e-mail du compte n'est pas vérifiée par Google." };
   if (Number(t.exp) * 1000 <= Date.now()) return { ok: false, reason: "session expirée. Déconnecte-toi puis reconnecte-toi." };
-  if (String(t.email || "").toLowerCase() !== ADMIN_EMAIL) return { ok: false, reason: "le compte " + (t.email || "?") + " n'est pas autorisé." };
+  if (!isAdminEmail(t.email)) return { ok: false, reason: "le compte " + (t.email || "?") + " n'est pas autorisé." };
   return { ok: true, reason: "" };
 }
 async function verifyAdmin(idToken) {
@@ -99,11 +100,58 @@ async function pushNotification(n) {
   };
   list.unshift(item);
   await setJson(NOTIF_KEY, list.slice(0, 50));
+  try { await sendPush(); } catch (e) {} // notification sur les téléphones, même app fermée
   return item;
+}
+
+// ----- Web Push (notifications même quand l'application est fermée) -----
+const PUSH_KEY = "glory_push";   // hash : empreinte du endpoint -> abonnement JSON
+const VAPID_KEY = "glory_vapid"; // clés VAPID, générées automatiquement une seule fois
+async function vapid() {
+  let raw = await redis(["GET", VAPID_KEY]);
+  let jwk;
+  if (raw) { try { jwk = JSON.parse(raw); } catch (e) {} }
+  if (!jwk) {
+    const kp = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    jwk = kp.privateKey.export({ format: "jwk" });
+    await redis(["SET", VAPID_KEY, JSON.stringify(jwk), "NX"]);
+    raw = await redis(["GET", VAPID_KEY]);
+    try { jwk = JSON.parse(raw); } catch (e) {}
+  }
+  const pub = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, "base64url"), Buffer.from(jwk.y, "base64url")]).toString("base64url");
+  return { jwk, pub, key: crypto.createPrivateKey({ key: jwk, format: "jwk" }) };
+}
+function vapidHeader(v, endpoint) {
+  const aud = new URL(endpoint).origin;
+  const head = Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })).toString("base64url");
+  const body = Buffer.from(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "mailto:" + ADMINS[0] })).toString("base64url");
+  const sig = crypto.sign("sha256", Buffer.from(head + "." + body), { key: v.key, dsaEncoding: "ieee-p1363" }).toString("base64url");
+  return "vapid t=" + head + "." + body + "." + sig + ", k=" + v.pub;
+}
+const subId = endpoint => crypto.createHash("sha256").update(endpoint).digest("hex").slice(0, 24);
+async function sendPush() {
+  const all = await redis(["HGETALL", PUSH_KEY]);
+  if (!all || !all.length) return;
+  const v = await vapid();
+  const jobs = [];
+  for (let i = 0; i < all.length && jobs.length < 1500; i += 2) {
+    const id = all[i];
+    let sub; try { sub = JSON.parse(all[i + 1]); } catch (e) { continue; }
+    if (!sub || !sub.endpoint) continue;
+    jobs.push((async () => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 6000);
+      try {
+        const r = await fetch(sub.endpoint, { method: "POST", signal: ctl.signal, headers: { Authorization: vapidHeader(v, sub.endpoint), TTL: "86400", Urgency: "high", "Content-Length": "0" } });
+        if (r.status === 404 || r.status === 410) await redis(["HDEL", PUSH_KEY, id]);
+      } catch (e) {} finally { clearTimeout(timer); }
+    })());
+  }
+  await Promise.all(jobs);
 }
 module.exports = {
   CLIENT_ID, hasDb, redis, getJson, setJson, verifyAdmin, inspectAdmin, text, cleanUrl, cleanMedia, mediaId,
-  cleanLink, num, readBody, slug, pushNotification, NOTIF_KEY
+  cleanLink, num, readBody, slug, pushNotification, NOTIF_KEY, vapid, subId, PUSH_KEY
 };
 return module.exports;
 })();
@@ -333,8 +381,7 @@ const { CLIENT_ID, hasDb, redis, getJson, setJson, verifyAdmin, text, readBody }
 const USERS = "glory_users";
 const SUPPORT = "glory_support";
 const SECRET = process.env.SESSION_SECRET || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || "glory";
-const OWNER = (process.env.ADMIN_EMAIL || "glorylvz985@gmail.com").toLowerCase();
-const isOwner = u => !!u && String(u.email || "").toLowerCase() === OWNER;
+const isOwner = u => !!u && isAdminEmail(u.email);
 const COLORS = ["blue", "green", "black"];
 const mac = s => crypto.createHmac("sha256", SECRET).update(s).digest("hex");
 function makeSession(email) {
@@ -534,6 +581,7 @@ const chat = guard(async (body, res) => {
       seq: items.length ? items[items.length - 1].n : after,
       messages: items.map(m => ({
         n: m.n, id: m.id, name: m.name, text: m.text, image: m.image || "", createdAt: m.createdAt,
+        topic: !!m.topic, staff: isAdminEmail(m.email),
         plan: info[m.email].plan, badgeColor: info[m.email].color, mine: !!mine && m.email === mine
       }))
     });
@@ -551,7 +599,8 @@ const chat = guard(async (body, res) => {
     const n = Number(await redis(["INCR", CHAT_SEQ]));
     const item = {
       n, id: n.toString(36) + Math.random().toString(36).slice(2, 6), email: who.email,
-      name: text(who.name || (u && u.name) || who.email.split("@")[0], 40), text: msg, image, createdAt: Date.now()
+      name: text(who.name || (u && u.name) || who.email.split("@")[0], 40), text: msg, image, createdAt: Date.now(),
+      topic: !!body.topic && isAdminEmail(who.email) // « sujet de discussion » : réservé à l'équipe
     };
     await redis(["LPUSH", CHAT, JSON.stringify(item)]);
     await redis(["LTRIM", CHAT, "0", "199"]);
@@ -734,10 +783,30 @@ const reviews = guard(async (body, res) => {
 
 return { me, users, support, online, chat, chatimg, download, track, gamestats, reviews };
 })();
+const handlePush = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const { hasDb, redis, readBody, vapid, subId, PUSH_KEY } = lib;
+  if (!hasDb) return res.status(500).json({ error: "Base de données non configurée." });
+  try {
+    if (req.method === "GET") return res.status(200).json({ key: (await vapid()).pub });
+    if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée." });
+    const body = readBody(req);
+    const s = body.subscription || {};
+    const ep = String(s.endpoint || "");
+    if (!/^https:\/\//.test(ep) || ep.length > 700) return res.status(400).json({ error: "Abonnement invalide." });
+    if (body.action === "unsubscribe") { await redis(["HDEL", PUSH_KEY, subId(ep)]); return res.status(200).json({ ok: true }); }
+    if (Number(await redis(["HLEN", PUSH_KEY])) > 5000) return res.status(429).json({ error: "Trop d'abonnés." });
+    await redis(["HSET", PUSH_KEY, subId(ep), JSON.stringify({ endpoint: ep })]);
+    return res.status(200).json({ ok: true });
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+};
 const handlers = {
   games: handleGames,
   image: handleImage,
   notifications: handleNotifications,
+  push: handlePush,
   status: handleStatus,
   me: extra.me,
   users: extra.users,
