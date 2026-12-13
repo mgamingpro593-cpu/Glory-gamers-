@@ -347,6 +347,7 @@ function renderGames(games) {
   gameCards = Array.from(gamesGrid.querySelectorAll(".game-card"));
   filterGames();
   fillStats();
+  renderHome(games);
 }
 
 // Note moyenne et nombre de téléchargements sur chaque carte
@@ -373,8 +374,67 @@ function fillStats() {
 
 fetch("/api/gamestats", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
   .then(r => (r.ok ? r.json() : null))
-  .then(d => { if (d && d.stats) { gameStats = d.stats; fillStats(); } })
+  .then(d => { if (d && d.stats) { gameStats = d.stats; fillStats(); renderHome(); } })
   .catch(() => {});
+
+// ACCUEIL : « À la une » + Top 10 (jeux de la bibliothèque)
+let homeGames = [];
+let homeTab = "dl";
+function homePic(g) { return g.cover || (/^\/api\/image\?id=[a-f0-9]{32}$/.test(g.logo || "") ? g.logo : ""); }
+function homeCard(g, rank) {
+  const a = document.createElement("a");
+  a.className = "hm-card";
+  a.href = "game.html?id=" + encodeURIComponent(g.id);
+  const pic = document.createElement("div");
+  pic.className = "hm-pic";
+  const src = homePic(g);
+  if (src) { const im = document.createElement("img"); im.src = src; im.alt = g.name; im.loading = "lazy"; im.decoding = "async"; pic.appendChild(im); }
+  const pill = document.createElement("span");
+  pill.className = "hm-pill";
+  pill.textContent = String(g.category || g.platform || "Jeu").toUpperCase();
+  pic.appendChild(pill);
+  if (g.premium) pic.appendChild(Object.assign(document.createElement("span"), { className: "hm-prem", textContent: "💎" }));
+  if (rank) pic.appendChild(Object.assign(document.createElement("span"), { className: "hm-rank", textContent: rank }));
+  const info = document.createElement("div");
+  info.className = "hm-info";
+  info.appendChild(Object.assign(document.createElement("strong"), { textContent: g.name }));
+  info.appendChild(Object.assign(document.createElement("small"), { textContent: g.genre || g.platform || g.category || "" }));
+  const st = gameStats && gameStats[g.id];
+  if (st && (st.count || st.downloads)) {
+    const m = document.createElement("span");
+    m.className = "hm-meta";
+    m.textContent = [st.count ? "★ " + st.rating.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "", st.downloads ? "⬇ " + shortCount(st.downloads) : ""].filter(Boolean).join("  ·  ");
+    info.appendChild(m);
+  }
+  a.append(pic, info);
+  return a;
+}
+function renderHome(games) {
+  if (games) homeGames = games;
+  const feat = document.getElementById("hmFeatured"), top = document.getElementById("hmTop");
+  if (!feat || !top) return;
+  const withPic = homeGames.filter(g => homePic(g));
+  const recent = withPic.slice().reverse();
+  feat.innerHTML = "";
+  recent.slice(0, 6).forEach(g => feat.appendChild(homeCard(g)));
+  document.getElementById("hmFeaturedBlock").hidden = !feat.children.length;
+
+  let list = withPic.slice();
+  if (homeTab === "dl") list.sort((a, b) => ((gameStats && gameStats[b.id] && gameStats[b.id].downloads) || 0) - ((gameStats && gameStats[a.id] && gameStats[a.id].downloads) || 0));
+  else if (homeTab === "rate") list.sort((a, b) => ((gameStats && gameStats[b.id] && gameStats[b.id].rating) || 0) - ((gameStats && gameStats[a.id] && gameStats[a.id].rating) || 0));
+  else list = recent;
+  top.innerHTML = "";
+  list.slice(0, 10).forEach((g, i) => top.appendChild(homeCard(g, i + 1)));
+  top.scrollLeft = 0;
+  document.getElementById("hmTopBlock").hidden = !top.children.length;
+}
+document.getElementById("hmTabs") && document.getElementById("hmTabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]");
+  if (!b) return;
+  homeTab = b.dataset.tab;
+  document.querySelectorAll("#hmTabs button").forEach(x => x.classList.toggle("on", x === b));
+  renderHome();
+});
 
 renderGames(GAMES);
 loadAllGames().then(renderGames);
