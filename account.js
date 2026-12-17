@@ -121,6 +121,14 @@
 // Enregistre le service worker (installation de l'application + notifications)
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
+// Thème blanc partout
+(function () {
+  if (document.documentElement.dataset.theme === "light") return;
+  const s = document.createElement("script");
+  s.src = "white.js?v=1";
+  document.head.appendChild(s);
+})();
+
 // Publicités (forfait gratuit uniquement)
 (function () {
   if (window.__ggPub) return;
@@ -134,7 +142,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 (function () {
   if (window.__ggNav) return;
   const s = document.createElement("script");
-  s.src = "nav.js?v=6";
+  s.src = "nav.js?v=7";
   s.defer = true;
   document.head.appendChild(s);
 })();

@@ -1890,3 +1890,38 @@ body[data-view="home"] .footer { padding-bottom: 110px; }
 .tut-info h3{font-size:18px;font-weight:700;line-height:1.3}
 .tut-info p{color:var(--muted);font-size:13.5px;margin-top:3px}
 [data-theme="light"] .tut-card{background:#fff;border-color:#e0e0ee}
+
+/* =====================================================================
+   APPLICATION ENTIÈRE EN BLANC (thème clair partout, sans lueurs animées)
+   ===================================================================== */
+:root[data-theme="light"] { --background: #f4f5fb; --surface: #ffffff; --surface-light: #eceefa; --muted: #6c7196; --purple: #6a5af0; }
+:root[data-theme="light"] body { background: #f4f5fb; color: #1b1f4b; }
+:root[data-theme="light"]::before, :root[data-theme="light"]::after,
+[data-theme="light"] body::before, [data-theme="light"] body::after { display: none !important; }
+[data-theme="light"] .header { background: #fff; border-bottom: 1px solid #e8eaf6; box-shadow: 0 2px 14px rgba(40, 50, 120, .06); }
+[data-theme="light"] .header::after { display: none; }
+[data-theme="light"] .logo { color: #3d4cb8; }
+[data-theme="light"] .logo span { color: #00a3e0; -webkit-text-fill-color: #00a3e0; background: none; }
+[data-theme="light"] .header .icon-btn { background: #f1f2fb; border-color: #e1e4f5; color: #3d4cb8; }
+[data-theme="light"] .header .icon-btn svg { stroke: #3d4cb8; }
+[data-theme="light"] .footer { background: #fff; color: #6c7196; border-top: 1px solid #e8eaf6; padding-bottom: 110px; }
+[data-theme="light"] .footer a, [data-theme="light"] .footer p { color: #6c7196; }
+[data-theme="light"] .footer .logo { color: #3d4cb8; }
+[data-theme="light"] .footer-links a { background: #eef0fb; color: #3d4cb8; border: 1px solid #dfe2f5; }
+[data-theme="light"] .gn-track { background: #fff; border-color: #e3e6f6; box-shadow: 0 14px 34px rgba(40, 50, 120, .18); }
+[data-theme="light"] .gn-track::before { display: none; }
+[data-theme="light"] .gn-item { color: #7b80a3; }
+[data-theme="light"] .gn-item.on { color: #fff; }
+[data-theme="light"] .gn-ind { background: linear-gradient(135deg, #3d4cb8, #5766d8); box-shadow: 0 8px 20px rgba(61, 76, 184, .4); }
+/* cartes, menus et champs : blanc franc */
+[data-theme="light"] .game-card, [data-theme="light"] .tut-card, [data-theme="light"] .side-menu, [data-theme="light"] .admin-card { background: #fff; border-color: #e3e6f6; box-shadow: 0 12px 26px -18px rgba(40, 50, 120, .5); }
+[data-theme="light"] .game-info h3, [data-theme="light"] .tut-info h3, [data-theme="light"] .tut-page h1 { color: #1b1f4b; }
+[data-theme="light"] .category { background: #fff; color: #1b1f4b; border-color: #e3e6f6; }
+[data-theme="light"] .category.active { background: #3d4cb8; color: #fff; border-color: #3d4cb8; }
+[data-theme="light"] .tut-back, [data-theme="light"] .tut-sub { color: #6c7196; }
+/* fiche d'un jeu : bandeau sombre, textes lisibles */
+[data-theme="light"] .gp-hero h1, [data-theme="light"] .gp-hero h2 { color: #fff; }
+[data-theme="light"] .gp-hero .gp-dev { color: #c9c9e0; }
+[data-theme="light"] .gp-hero .gp-stat strong { color: #fff; }
+[data-theme="light"] .gp-hero .gp-stat:first-child strong { color: #ffc84a; }
+[data-theme="light"] .game-count { background: #e8e9fb; color: #3d4cb8; border-color: #d6d9f5; }
