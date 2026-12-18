@@ -427,6 +427,14 @@ function renderHome(games) {
   list.slice(0, 10).forEach((g, i) => top.appendChild(homeCard(g, i + 1)));
   top.scrollLeft = 0;
   document.getElementById("hmTopBlock").hidden = !top.children.length;
+
+  // Suite verticale : tous les autres jeux, qui descendent sous le Top 10
+  const more = document.getElementById("hmMore");
+  if (more) {
+    more.innerHTML = "";
+    homeGames.slice().reverse().slice(0, 24).forEach(g => more.appendChild(homeCard(g)));
+    document.getElementById("hmMoreBlock").hidden = !more.children.length;
+  }
 }
 document.getElementById("hmTabs") && document.getElementById("hmTabs").addEventListener("click", e => {
   const b = e.target.closest("button[data-tab]");
