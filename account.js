@@ -121,6 +121,15 @@
 // Enregistre le service worker (installation de l'application + notifications)
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
+// Décoration de fin d'année (automatique en décembre / début janvier)
+(function () {
+  if (window.__ggFete) return;
+  const s = document.createElement("script");
+  s.src = "fete.js?v=1";
+  s.defer = true;
+  document.head.appendChild(s);
+})();
+
 // Thème blanc partout
 (function () {
   if (document.documentElement.dataset.theme === "light") return;
