@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Services - Glory Gamers</title>
+  <script src="prefs.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <a href="index.html" class="logo">GLORY <span>GAMERS</span></a>
+    <div class="header-actions"><div id="authArea"></div></div>
+  </header>
+  <main class="game-page admin-page">
+    <a href="index.html" class="back-link">‹ Retour au site</a>
+    <h1>Services</h1>
+    <div class="serv-grid" id="servGrid">Chargement…</div>
+
+    <section class="admin-card" id="orderCard" hidden>
+      <h2 id="orderTitle"></h2>
+      <form id="orderForm" class="admin-form">
+        <label>Modèle du téléphone<input name="model" required maxlength="60" placeholder="Ex : Samsung A15"></label>
+        <label>RAM (Go)<input name="ram" type="number" min="0.5" step="0.5" required></label>
+        <label>Espace libre (Go)<input name="storage" type="number" min="0.1" step="0.1" required></label>
+        <label>Version Android<input name="android" type="number" min="1" step="1" required></label>
+        <label class="full">Numéro WhatsApp<input name="phone" type="tel" required maxlength="30" placeholder="+243…"></label>
+        <p class="profile-note full">RAM, espace et version : Paramètres &gt; À propos du téléphone.</p>
+        <button class="detail-download full" type="submit">Vérifier mon téléphone</button>
+      </form>
+      <form id="payForm" class="admin-form" hidden>
+        <p class="full" id="payInfo"></p>
+        <label class="full">Référence de la transaction (après paiement)<input name="ref" required maxlength="80"></label>
+        <button class="detail-download full" type="submit">J'ai payé</button>
+      </form>
+      <p class="auth-msg" id="orderMsg" hidden></p>
+    </section>
+  </main>
+  <script type="module" src="auth.js"></script>
+  <script src="account.js" defer></script>
+  <script src="chat.js" defer></script>
+  <script src="services.js" defer></script>
+  <script src="notify.js" defer></script>
+</body>
+</html>

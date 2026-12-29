@@ -62,13 +62,6 @@
             <input name="version" maxlength="30" placeholder="1.0">
           </label>
 
-          <label class="full">Accès au jeu
-            <select name="access">
-              <option value="free">🆓 Gratuit : tout le monde peut télécharger</option>
-              <option value="premium">💎 Premium : réservé aux abonnés (Gamer Pro et Élite)</option>
-            </select>
-          </label>
-
           <p class="form-hint full">🧪 Configuration requise (utilisée par Game Labs pour vérifier la compatibilité du téléphone des visiteurs)</p>
           <label>Android minimum
             <input name="minAndroid" type="number" min="1" max="20" step="1" placeholder="Ex : 8">
@@ -129,6 +122,28 @@
       </section>
 
       <section class="admin-card">
+        <h2>🛠️ Services</h2>
+        <form id="servForm" class="admin-form">
+          <input type="hidden" name="id">
+          <label class="full">Nom (jeu ou service) *<input name="name" required maxlength="80"></label>
+          <label>Prix (0 = gratuit)<input name="price" type="number" min="0" step="0.01" value="0"></label>
+          <label>Devise<select name="currency"><option>USD</option><option>CDF</option></select></label>
+          <label class="full">Comment payer (numéro Mobile Money, nom…)<input name="payment" maxlength="300"></label>
+          <label>RAM minimum (Go)<input name="minRam" type="number" min="0.5" step="0.5"></label>
+          <label>RAM recommandée (Go)<input name="recRam" type="number" min="0.5" step="0.5"></label>
+          <label>Espace libre (Go)<input name="minStorage" type="number" min="0.1" step="0.1"></label>
+          <label>Android minimum<input name="minAndroid" type="number" min="1" step="1"></label>
+          <label class="full">Description<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+          <label class="full">Photo<input name="photo" type="file" accept="image/*"></label>
+          <button class="detail-download full" type="submit">Enregistrer le service</button>
+          <p class="auth-msg full" id="servMsg" hidden></p>
+        </form>
+        <div id="servList"></div>
+        <h3 class="sub-title">Demandes des clients</h3>
+        <div id="orderList"></div>
+      </section>
+
+      <section class="admin-card">
         <h2>Jeux ajoutés</h2>
         <div id="adminList"></div>
       </section>
@@ -185,7 +200,7 @@
 
   <script src="admin.js"></script>
   <script src="admin2.js"></script>
-  <script src="admin3.js"></script>
+  <script src="services-admin.js"></script>
   <script src="notify.js" defer></script>
   <script type="module" src="auth.js"></script>
   <script src="account.js" defer></script>
