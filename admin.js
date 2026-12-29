@@ -1,5 +1,5 @@
 // ESPACE ADMIN — jeux (logo + captures depuis la galerie) et notifications
-const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"];
+const ADMIN_EMAIL = "glorylvz985@gmail.com";
 const MAX_SHOTS = 8;
 
 const gate = document.getElementById("adminGate");
@@ -59,7 +59,7 @@ function checkAccess() {
   if (!user) {
     return showGate("Connecte-toi avec le compte administrateur pour accéder à cet espace.", "Connexion", Auth.openLogin);
   }
-  if (!ADMINS.includes((user.email || "").toLowerCase())) {
+  if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return showGate("Accès réservé à l'administrateur. Tu es connecté avec " + user.email + ".", "Changer de compte", () => {
       Auth.logout();
       Auth.openLogin();
@@ -77,6 +77,7 @@ function checkAccess() {
   loadList();
   loadNotifs();
   runStatus();
+  if (window.loadAdminExtras) window.loadAdminExtras();
 }
 
 function setMessage(box, text, type) {
@@ -166,18 +167,16 @@ function readImage(file) {
 
 async function compressImage(file, { square, maxSide, type }) {
   const img = await readImage(file);
-  let sx = 0, sy = 0, sw = img.width, sh = img.height, w, h;
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const dw = Math.round(img.width * scale);
+  const dh = Math.round(img.height * scale);
+  let w = dw, h = dh, dx = 0, dy = 0;
 
   if (square) {
-    const side = Math.min(img.width, img.height);
-    sx = (img.width - side) / 2;
-    sy = (img.height - side) / 2;
-    sw = sh = side;
-    w = h = Math.min(maxSide, side);
-  } else {
-    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-    w = Math.round(img.width * scale);
-    h = Math.round(img.height * scale);
+    // Le logo est gardé en entier (aucun recadrage) : on le centre dans un carré
+    w = h = Math.max(dw, dh);
+    dx = Math.round((w - dw) / 2);
+    dy = Math.round((h - dh) / 2);
   }
 
   const canvas = document.createElement("canvas");
@@ -188,7 +187,7 @@ async function compressImage(file, { square, maxSide, type }) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, w, h);
   }
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  ctx.drawImage(img, 0, 0, img.width, img.height, dx, dy, dw, dh);
 
   let quality = 0.85;
   let data = canvas.toDataURL(type, quality);
@@ -246,8 +245,8 @@ logoInput.addEventListener("change", async () => {
   if (!file.type.startsWith("image/")) return setMessage(formMsg, "Choisis un fichier image.", "error");
 
   try {
-    let data = await compressImage(file, { square: true, maxSide: 320, type: "image/png" });
-    if (data.length > 300000) data = await compressImage(file, { square: true, maxSide: 320, type: "image/jpeg" });
+    let data = await compressImage(file, { square: true, maxSide: 512, type: "image/png" });
+    if (data.length > 300000) data = await compressImage(file, { square: true, maxSide: 512, type: "image/jpeg" });
     logoData = data;
     formMsg.hidden = true;
     renderLogo();
@@ -356,6 +355,7 @@ form.addEventListener("submit", async e => {
       idToken: user.token,
       notify: data.get("notify") === "on",
       game: {
+        soon: data.get("soon") === "on",
         name: data.get("name"),
         category: data.get("category"),
         developer: data.get("developer"),
@@ -369,6 +369,9 @@ form.addEventListener("submit", async e => {
         description: data.get("description"),
         info: data.get("info"),
         downloadUrls: lines("downloadUrls"),
+        apkUrl: data.get("apkUrl"),
+        obbUrl: data.get("obbUrl"),
+        dataUrl: data.get("dataUrl"),
         logo,
         screenshots
       }

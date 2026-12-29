@@ -142,6 +142,7 @@ function cleanGame(g) {
     minRam: num(g.minRam, 64),
     recRam: num(g.recRam, 64),
     minStorage: num(g.minStorage, 200),
+    soon: g.soon === true,
     premium: g.premium === true || g.premium === "true" || g.premium === "on",
     createdAt: Date.now()
   };
@@ -669,7 +670,46 @@ const services = guard(async (body, res) => {
   return res.status(400).json({ error: "Action inconnue." });
 });
 
-return { services, me, users, support, online, chat, chatimg, download };
+// /api/avis : téléchargements réels, notes et commentaires des joueurs
+const avis = guard(async (body, res) => {
+  const DL = id => "glory_dl:" + id, AV = id => "glory_avis:" + id;
+  const read = async id => ((await redis(["HVALS", AV(id)])) || []).map(r => JSON.parse(r));
+  const a = body.action;
+  if (a === "stats") {
+    const games = await getJson("glory_games", []);
+    const out = {};
+    await Promise.all(games.map(async g => {
+      const rows = await read(g.id);
+      out[g.id] = { dl: (await redis(["SCARD", DL(g.id)])) || 0, n: rows.length, avg: rows.length ? rows.reduce((t, x) => t + x.note, 0) / rows.length : 0 };
+    }));
+    return res.status(200).json(out);
+  }
+  const id = text(body.gameId, 80);
+  if (a === "list") {
+    const rows = (await read(id)).sort((x, y) => y.createdAt - x.createdAt).slice(0, 50);
+    return res.status(200).json(rows.map(x => ({ uid: x.uid, name: x.name, note: x.note, text: x.text })));
+  }
+  if (a === "remove") {
+    if (!(await verifyAdmin(body.idToken))) return denyAdmin(res);
+    await redis(["HDEL", AV(id), String(body.uid)]);
+    return res.status(200).json({ ok: true });
+  }
+  const who = await identify(body);
+  if (!who) return res.status(401).json({ error: "Connexion requise : reconnecte-toi avec Google." });
+  if (!(await getJson("glory_games", [])).some(g => g.id === id)) return res.status(404).json({ error: "Jeu introuvable." });
+  const uid = crypto.createHash("sha256").update(who.email).digest("hex").slice(0, 16);
+  if (a === "dl") { await redis(["SADD", DL(id), uid]); return res.status(200).json({ ok: true }); }
+  if (a === "post") {
+    const note = Math.round(Number(body.note));
+    if (!(note >= 1 && note <= 5)) return res.status(400).json({ error: "Choisis une note de 1 à 5." });
+    const name = text(who.name || who.email.split("@")[0], 40);
+    await redis(["HSET", AV(id), uid, JSON.stringify({ uid, name, note, text: text(body.text, 500), createdAt: Date.now() })]);
+    return res.status(200).json({ ok: true });
+  }
+  return res.status(400).json({ error: "Action inconnue." });
+});
+
+return { avis, services, me, users, support, online, chat, chatimg, download };
 })();
 const handlers = {
   games: handleGames,
@@ -677,6 +717,7 @@ const handlers = {
   notifications: handleNotifications,
   status: handleStatus,
   services: extra.services,
+  avis: extra.avis,
   me: extra.me,
   users: extra.users,
   support: extra.support,
