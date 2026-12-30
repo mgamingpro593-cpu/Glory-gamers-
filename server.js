@@ -845,7 +845,54 @@ const contest = guard(async (body, res) => {
   return res.status(400).json({ error: "Action inconnue." });
 });
 
-return { me, users, support, online, chat, chatimg, download, track, gamestats, reviews, contest };
+// ===== TOURNOI (candidatures, acceptation par l'admin, matchs) =====
+const TOURNEY = "glory_tourney:esfl2027";
+const tOpenKey = "glory_tourney_open";
+const parseT = raw => { try { return JSON.parse(raw); } catch (e) { return null; } };
+const tourney = guard(async (body, res) => {
+  const act = String(body.action || "get");
+  const flat = (await redis(["HGETALL", TOURNEY])) || [];
+  const all = [];
+  for (let i = 0; i < flat.length; i += 2) { const v = parseT(flat[i + 1]); if (v) all.push(Object.assign({ email: flat[i] }, v)); }
+  const open = (await redis(["GET", tOpenKey])) !== "0";
+  const mineOf = em => { const m = all.find(x => x.email === em); return m ? { nom: m.nom, postnom: m.postnom, team: m.team, status: m.status, match: m.match || "", at: m.at } : null; };
+  const pub = who => ({
+    open, count: all.filter(x => x.status !== "refused").length,
+    taken: all.filter(x => x.status !== "refused").map(x => x.team),
+    mine: who ? mineOf(who.email) : null
+  });
+  if (act === "get") return res.status(200).json(pub(await identify(body)));
+  if (act === "apply") {
+    const who = await identify(body);
+    if (!who || !who.email) return res.status(401).json({ error: "Connecte-toi pour envoyer ta candidature." });
+    if (!open) return res.status(400).json({ error: "Les inscriptions sont fermées." });
+    const nom = text(body.nom, 40), postnom = text(body.postnom, 40), team = text(body.team, 40);
+    if (nom.length < 2 || postnom.length < 2) return res.status(400).json({ error: "Écris ton nom et ton post-nom." });
+    if (!team) return res.status(400).json({ error: "Choisis ton équipe." });
+    if (all.some(x => x.email === who.email)) return res.status(400).json({ error: "Tu as déjà envoyé ta candidature." });
+    if (all.some(x => x.status !== "refused" && x.team.toLowerCase() === team.toLowerCase())) return res.status(400).json({ error: "Cette équipe est déjà prise. Choisis-en une autre." });
+    if (all.length >= 600) return res.status(400).json({ error: "Les inscriptions sont complètes." });
+    await redis(["HSET", TOURNEY, who.email, JSON.stringify({ nom, postnom, team, name: text(who.name || "", 40), status: "pending", match: "", at: Date.now() })]);
+    return res.status(200).json({ ok: true, mine: { nom, postnom, team, status: "pending", match: "" } });
+  }
+  if (!(await verifyAdmin(body.idToken))) return res.status(401).json({ error: "Accès refusé : reconnecte-toi avec le compte admin." });
+  const em = String(body.email || "").toLowerCase();
+  if (act === "list") return res.status(200).json({ open, list: all.sort((a, b) => b.at - a.at) });
+  if (act === "open") { await redis(["SET", tOpenKey, body.open ? "1" : "0"]); return res.status(200).json({ ok: true }); }
+  const cur = all.find(x => x.email === em);
+  if (!cur) return res.status(404).json({ error: "Candidat introuvable." });
+  const { email, ...rest } = cur;
+  if (act === "status") {
+    if (!["pending", "accepted", "refused"].includes(body.status)) return res.status(400).json({ error: "Statut invalide." });
+    await redis(["HSET", TOURNEY, em, JSON.stringify(Object.assign(rest, { status: body.status }))]);
+    return res.status(200).json({ ok: true });
+  }
+  if (act === "setmatch") { await redis(["HSET", TOURNEY, em, JSON.stringify(Object.assign(rest, { match: text(body.match, 300) }))]); return res.status(200).json({ ok: true }); }
+  if (act === "remove") { await redis(["HDEL", TOURNEY, em]); return res.status(200).json({ ok: true }); }
+  return res.status(400).json({ error: "Action inconnue." });
+});
+
+return { me, users, support, online, chat, chatimg, download, track, gamestats, reviews, contest, tourney };
 })();
 const handlePush = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -873,6 +920,7 @@ const handlers = {
   notifications: handleNotifications,
   push: handlePush,
   contest: extra.contest,
+  tourney: extra.tourney,
   status: handleStatus,
   me: extra.me,
   users: extra.users,
