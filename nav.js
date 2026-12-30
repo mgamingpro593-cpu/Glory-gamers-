@@ -18,16 +18,16 @@
       icon: svg('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="18" cy="13.7" r=".9"/>') },
     { id: "chat", label: "Discuter", href: "discussion.html",
       icon: svg('<path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/><path d="M8 10h8"/>') },
-    { id: "services", label: "Services", href: "services.html",
-      icon: svg('<path d="M14.5 6a4 4 0 0 0-5 5L4 16.5 7.500 20l5.500-5.500a4 4 0 0 0 5-5L15 12l-3-3z"/>') },
+    { id: "contest", label: "Concours", href: "concours.html",
+      icon: svg('<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.5a3 3 0 0 0 3 3M16.5 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13.5V17M8.5 20h7M10 17h4"/>') },
     { id: "premium", label: "Abonnement", href: "premium.html",
       icon: svg('<path d="M6.5 4h11l4 5.5L12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4l3 5.5L15 4M12 9.5v11"/>') }
   ];
 
-  const PAGE = { "services.html": "services", "support.html": "home", "game.html": "games", "discussion.html": "chat", "premium.html": "premium", "tutoriels.html": "home" };
+  const PAGE = { "support.html": "home", "game.html": "games", "discussion.html": "chat", "premium.html": "premium", "tutoriels.html": "home", "concours.html": "contest" };
 
   const css = `
-.gn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:80;width:min(440px,calc(100% - 24px));
+.gn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:80;width:min(480px,calc(100% - 20px));
   transform:translateX(-50%);animation:gnIn .7s cubic-bezier(.2,.9,.2,1) both;transition:transform .35s ease,opacity .25s}
 .gn.gn-hide{transform:translate(-50%,160%);opacity:0;pointer-events:none}
 .gn-track{position:relative;display:flex;padding:6px;border-radius:30px;
