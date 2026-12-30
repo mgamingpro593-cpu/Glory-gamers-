@@ -849,13 +849,32 @@ const contest = guard(async (body, res) => {
 const TOURNEY = "glory_tourney:esfl2027";
 const tOpenKey = "glory_tourney_open";
 const parseT = raw => { try { return JSON.parse(raw); } catch (e) { return null; } };
+// Photo du joueur (facultative), réduite par le navigateur avant l'envoi
+function readPhoto(v) {
+  const s = String(v || "");
+  if (!s) return null;
+  if (s.length > 420000) throw new Error("Photo trop lourde.");
+  const m = IMG_DATA.exec(s);
+  if (!m) return null;
+  return { mime: m[1], data: m[2] };
+}
+async function savePhoto(img, old) {
+  const id = crypto.randomBytes(16).toString("hex");
+  await redis(["SET", "img:" + id, JSON.stringify(img)]);
+  await dropPhoto(old);
+  return "/api/image?id=" + id;
+}
+async function dropPhoto(url) {
+  const m = /^\/api\/image\?id=([a-f0-9]{32})$/.exec(String(url || ""));
+  if (m) await redis(["DEL", "img:" + m[1]]);
+}
 const tourney = guard(async (body, res) => {
   const act = String(body.action || "get");
   const flat = (await redis(["HGETALL", TOURNEY])) || [];
   const all = [];
   for (let i = 0; i < flat.length; i += 2) { const v = parseT(flat[i + 1]); if (v) all.push(Object.assign({ email: flat[i] }, v)); }
   const open = (await redis(["GET", tOpenKey])) !== "0";
-  const mineOf = em => { const m = all.find(x => x.email === em); return m ? { nom: m.nom, postnom: m.postnom, team: m.team, status: m.status, match: m.match || "", at: m.at } : null; };
+  const mineOf = em => { const m = all.find(x => x.email === em); return m ? { nom: m.nom, postnom: m.postnom, team: m.team, status: m.status, match: m.match || "", photo: m.photo || "", at: m.at } : null; };
   const pub = who => ({
     open, count: all.filter(x => x.status !== "refused").length,
     taken: all.filter(x => x.status !== "refused").map(x => x.team),
@@ -872,8 +891,21 @@ const tourney = guard(async (body, res) => {
     if (all.some(x => x.email === who.email)) return res.status(400).json({ error: "Tu as déjà envoyé ta candidature." });
     if (all.some(x => x.status !== "refused" && x.team.toLowerCase() === team.toLowerCase())) return res.status(400).json({ error: "Cette équipe est déjà prise. Choisis-en une autre." });
     if (all.length >= 600) return res.status(400).json({ error: "Les inscriptions sont complètes." });
-    await redis(["HSET", TOURNEY, who.email, JSON.stringify({ nom, postnom, team, name: text(who.name || "", 40), status: "pending", match: "", at: Date.now() })]);
-    return res.status(200).json({ ok: true, mine: { nom, postnom, team, status: "pending", match: "" } });
+    const img = readPhoto(body.photo);
+    const photo = img ? await savePhoto(img) : "";
+    await redis(["HSET", TOURNEY, who.email, JSON.stringify({ nom, postnom, team, photo, name: text(who.name || "", 40), status: "pending", match: "", at: Date.now() })]);
+    return res.status(200).json({ ok: true, mine: { nom, postnom, team, photo, status: "pending", match: "" } });
+  }
+  if (act === "photo") {
+    const who = await identify(body);
+    const own = who && all.find(x => x.email === who.email);
+    if (!own) return res.status(401).json({ error: "Envoie d'abord ta candidature." });
+    const img = readPhoto(body.photo);
+    if (!img) return res.status(400).json({ error: "Choisis une image." });
+    const { email: ownEmail, ...data } = own;
+    data.photo = await savePhoto(img, own.photo);
+    await redis(["HSET", TOURNEY, ownEmail, JSON.stringify(data)]);
+    return res.status(200).json({ ok: true, mine: mineOf(ownEmail) && Object.assign(mineOf(ownEmail), { photo: data.photo }) });
   }
   if (!(await verifyAdmin(body.idToken))) return res.status(401).json({ error: "Accès refusé : reconnecte-toi avec le compte admin." });
   const em = String(body.email || "").toLowerCase();
@@ -888,11 +920,39 @@ const tourney = guard(async (body, res) => {
     return res.status(200).json({ ok: true });
   }
   if (act === "setmatch") { await redis(["HSET", TOURNEY, em, JSON.stringify(Object.assign(rest, { match: text(body.match, 300) }))]); return res.status(200).json({ ok: true }); }
-  if (act === "remove") { await redis(["HDEL", TOURNEY, em]); return res.status(200).json({ ok: true }); }
+  if (act === "remove") { await dropPhoto(cur.photo); await redis(["HDEL", TOURNEY, em]); return res.status(200).json({ ok: true }); }
   return res.status(400).json({ error: "Action inconnue." });
 });
 
-return { me, users, support, online, chat, chatimg, download, track, gamestats, reviews, contest, tourney };
+// ===== CLUBS ET LOGOS (le serveur les demande à ESPN, puis les garde 24 h) =====
+const CODES = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "por.1", "ned.1", "tur.1", "sco.1", "ksa.1", "usa.1", "caf.champions"];
+const clubs = async (req, res) => {
+  const code = String((req.query && req.query.code) || "");
+  if (!CODES.includes(code)) return res.status(400).json({ error: "Championnat inconnu." });
+  const key = "glory_clubs:" + code;
+  try {
+    const saved = hasDb ? await getJson(key, null) : null;
+    if (saved && Date.now() - saved.at < 86400000) return res.status(200).json({ list: saved.list });
+    try {
+      const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + code + "/teams");
+      if (!r.ok) throw new Error("ESPN a répondu " + r.status);
+      const d = await r.json();
+      const list = d.sports[0].leagues[0].teams
+        .map(x => ({ n: String(x.team.displayName).slice(0, 40), logo: ((x.team.logos || [])[0] || {}).href || "" }))
+        .sort((a, b) => a.n.localeCompare(b.n));
+      if (!list.length) throw new Error("Liste vide.");
+      if (hasDb) await setJson(key, { at: Date.now(), list });
+      return res.status(200).json({ list });
+    } catch (e) {
+      if (saved) return res.status(200).json({ list: saved.list });
+      throw e;
+    }
+  } catch (e) {
+    return res.status(502).json({ error: e.message });
+  }
+};
+
+return { me, users, support, online, chat, chatimg, download, track, gamestats, reviews, contest, tourney, clubs };
 })();
 const handlePush = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -921,6 +981,7 @@ const handlers = {
   push: handlePush,
   contest: extra.contest,
   tourney: extra.tourney,
+  clubs: extra.clubs,
   status: handleStatus,
   me: extra.me,
   users: extra.users,

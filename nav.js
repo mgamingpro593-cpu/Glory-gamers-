@@ -24,7 +24,7 @@
       icon: svg('<path d="M6.5 4h11l4 5.5L12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4l3 5.5L15 4M12 9.5v11"/>') }
   ];
 
-  const PAGE = { "support.html": "home", "game.html": "games", "discussion.html": "chat", "premium.html": "premium", "tutoriels.html": "home", "concours.html": "contest", "tournoi.html": "home" };
+  const PAGE = { "support.html": "home", "game.html": "games", "discussion.html": "chat", "premium.html": "premium", "tutoriels.html": "home", "concours.html": "contest" };
 
   const css = `
 .gn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:80;width:min(480px,calc(100% - 20px));

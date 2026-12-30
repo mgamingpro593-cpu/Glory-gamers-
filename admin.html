@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex">
   <title>Espace admin - Glory Gamers</title>
   <script src="prefs.js"></script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=17">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -36,6 +36,16 @@
         <h2>État du système</h2>
         <ul class="status-list" id="statusList"><li>Vérification…</li></ul>
         <button type="button" class="btn-secondary" id="statusRefresh">Vérifier à nouveau</button>
+      </section>
+
+      <section class="admin-card">
+        <h2>⚽ Candidatures du tournoi</h2>
+        <p class="profile-note" id="tnaInfo">Chargement…</p>
+        <div class="tna-actions">
+          <button type="button" class="btn-secondary" id="tnaRefresh">Actualiser</button>
+          <button type="button" class="btn-secondary" id="tnaToggle" hidden></button>
+        </div>
+        <div id="tnaList"></div>
       </section>
 
       <section class="admin-card">
@@ -205,6 +215,7 @@
   <script src="admin.js"></script>
   <script src="admin2.js"></script>
   <script src="services-admin.js"></script>
+  <script src="tournoi-admin.js?v=1"></script>
   <script src="notify.js" defer></script>
   <script type="module" src="auth.js"></script>
   <script src="account.js" defer></script>
