@@ -2032,3 +2032,13 @@ body[data-view="home"] .footer { padding-bottom: 110px; }
 .tn-btns .no{background:#ef4444}.tn-btns .gr{background:#9aa0c3}.tn-ms{background:#3d4cb8;margin-top:6px}
 .ct-admin input.tn-mi{margin-top:0;font-size:13.5px}
 .sup-btn{text-align:center}
+
+/* Tournoi : logos des clubs et drapeaux */
+.tn-t{display:inline-flex;align-items:center;gap:7px;padding-left:9px}
+.tn-logo{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:#fff;vertical-align:middle}
+.tn-logo img{display:block;width:22px;height:22px;object-fit:contain}
+.tn-logo:empty{background:#eef0fb;color:#3d4cb8}
+.tn-logo:empty::after{content:attr(data-i);font:800 9px 'Outfit',sans-serif}
+.tn-recap .tn-logo{display:grid;margin:4px auto;width:38px;height:38px}
+.tn-recap .tn-logo img{width:32px;height:32px}
+.tn-who .tn-logo{margin:6px 0}

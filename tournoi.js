@@ -1,15 +1,40 @@
 (function () {
   const WHATSAPP = "https://chat.whatsapp.com/CsQmuWlC4v15G5G7Rh1i0I?s=cl&p=a&iam=2";
   const ADMINS = ["glorylvz985@gmail.com", "sanzaeddy04@gmail.com"];
-  const TEAMS = {
-    "Pays": ["France", "Argentine", "Brésil", "Angleterre", "Espagne", "Portugal", "Allemagne", "Italie", "Pays-Bas", "Belgique", "Croatie", "Uruguay", "Colombie", "Mexique", "États-Unis", "Japon", "Corée du Sud", "Norvège", "Suisse", "Maroc", "Sénégal", "RD Congo", "Côte d'Ivoire", "Cameroun", "Nigeria", "Ghana", "Algérie", "Égypte", "Tunisie", "Mali"],
-    "Premier League": ["Arsenal", "Aston Villa", "Bournemouth", "Brentford", "Brighton", "Burnley", "Chelsea", "Crystal Palace", "Everton", "Fulham", "Leeds United", "Liverpool", "Manchester City", "Manchester United", "Newcastle", "Nottingham Forest", "Sunderland", "Tottenham", "West Ham", "Wolverhampton"],
-    "La Liga": ["Real Madrid", "FC Barcelone", "Atlético de Madrid", "Séville", "Villarreal", "Real Sociedad", "Athletic Bilbao", "Real Betis", "Valence", "Girona", "Celta Vigo", "Osasuna"],
-    "Serie A": ["Inter Milan", "AC Milan", "Juventus", "Naples", "AS Rome", "Lazio", "Atalanta", "Fiorentina", "Bologne", "Torino"],
-    "Bundesliga": ["Bayern Munich", "Borussia Dortmund", "Bayer Leverkusen", "RB Leipzig", "VfB Stuttgart", "Eintracht Francfort", "Wolfsbourg", "Mönchengladbach"],
-    "Ligue 1": ["Paris Saint-Germain", "Olympique de Marseille", "AS Monaco", "Olympique Lyonnais", "LOSC Lille", "OGC Nice", "RC Lens", "Stade Rennais"],
-    "Autres clubs": ["Benfica", "FC Porto", "Sporting CP", "Ajax", "PSV Eindhoven", "Feyenoord", "Celtic", "Galatasaray", "Fenerbahçe", "Al Nassr", "Al Hilal", "Inter Miami", "TP Mazembe", "AS Vita Club", "Al Ahly", "Wydad Casablanca", "Raja Casablanca", "Zamalek"]
-  };
+  // Pays : les 48 qualifiés de la Coupe du monde 2026 (nom:code du drapeau)
+  const flags = txt => txt.split(",").map(x => { const [n, c] = x.split(":"); return { n, logo: "https://flagcdn.com/w80/" + c + ".png" }; });
+  const PAYS = flags("Afrique du Sud:za,Algérie:dz,Allemagne:de,Angleterre:gb-eng,Arabie saoudite:sa,Argentine:ar,Australie:au,Autriche:at,Belgique:be,Bosnie-Herzégovine:ba,Brésil:br,Canada:ca,Cap-Vert:cv,Colombie:co,Corée du Sud:kr,Côte d'Ivoire:ci,Croatie:hr,Curaçao:cw,Écosse:gb-sct,Égypte:eg,Équateur:ec,Espagne:es,États-Unis:us,France:fr,Ghana:gh,Haïti:ht,Irak:iq,Iran:ir,Japon:jp,Jordanie:jo,Maroc:ma,Mexique:mx,Norvège:no,Nouvelle-Zélande:nz,Ouzbékistan:uz,Panama:pa,Paraguay:py,Pays-Bas:nl,Portugal:pt,Qatar:qa,RD Congo:cd,Sénégal:sn,Suède:se,Suisse:ch,Tchéquie:cz,Tunisie:tn,Turquie:tr,Uruguay:uy");
+  const AUTRES_PAYS = flags("Italie:it,Cameroun:cm,Nigeria:ng,Mali:ml");
+
+  // Clubs : liste de la saison en cours et logos, chargés depuis ESPN
+  const LEAGUES = [["Premier League", "eng.1"], ["La Liga", "esp.1"], ["Serie A", "ita.1"], ["Bundesliga", "ger.1"], ["Ligue 1", "fra.1"], ["Liga Portugal", "por.1"], ["Eredivisie", "ned.1"], ["Turquie", "tur.1"], ["Écosse", "sco.1"], ["Arabie saoudite", "ksa.1"], ["MLS", "usa.1"]];
+  // Clubs africains : pour afficher leur logo, mets l'image dans le dossier "logos" (sinon initiales)
+  const AFRIQUE = ["TP Mazembe", "AS Vita Club", "Al Ahly", "Zamalek", "Wydad Casablanca", "Raja Casablanca"]
+    .map(n => ({ n, logo: "logos/" + n.toLowerCase().replace(/ /g, "-") + ".png" }));
+
+  const clubs = {};
+  const groups = () => [["Coupe du monde 2026", PAYS], ["Autres pays", AUTRES_PAYS]]
+    .concat(LEAGUES.map(([g]) => [g, clubs[g]]), [["Clubs africains", AFRIQUE]]);
+
+  async function loadLeague([name, code]) {
+    const key = "gg_club_" + code;
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+    if (old && Date.now() - old.at < 86400000) { clubs[name] = old.list; return; }
+    try {
+      const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + code + "/teams");
+      const d = await r.json();
+      const list = d.sports[0].leagues[0].teams
+        .map(x => ({ n: x.team.displayName, logo: ((x.team.logos || [])[0] || {}).href || "" }))
+        .sort((a, b) => a.n.localeCompare(b.n));
+      if (!list.length) throw new Error("vide");
+      clubs[name] = list;
+      try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch (e) {}
+    } catch (e) {
+      clubs[name] = old ? old.list : null;
+    }
+  }
+
   const view = document.getElementById("tnView");
   const adminBox = document.getElementById("tnAdmin");
   let state = { open: true, count: 0, taken: [], mine: null };
@@ -28,6 +53,16 @@
     return d;
   }
 
+  // Logo ou drapeau d'une équipe ; initiales si l'image manque
+  const initials = n => String(n).split(/[\s-]+/).map(w => w[0]).join("").slice(0, 3).toUpperCase();
+  function emblem(n) {
+    const t = groups().flatMap(g => g[1] || []).find(x => x.n === n);
+    return '<span class="tn-logo" data-logo="' + esc(n) + '" data-i="' + esc(initials(n || "?")) + '">' +
+      (t && t.logo ? '<img src="' + esc(t.logo) + '" alt="" loading="lazy">' : "") + "</span>";
+  }
+  document.addEventListener("error", e => { if (e.target.closest && e.target.closest(".tn-logo")) e.target.remove(); }, true);
+  const paintLogos = () => document.querySelectorAll(".tn-recap .tn-logo, .tn-adm .tn-logo").forEach(el => { el.outerHTML = emblem(el.dataset.logo); });
+
   const WA = '<a class="sup-btn tn-wa" href="' + WHATSAPP + '" target="_blank" rel="noopener">Rejoindre le groupe WhatsApp</a>';
 
   function render() {
@@ -39,7 +74,7 @@
         refused: ['❌', 'Candidature refusée', "Ta candidature n'a pas été retenue cette fois.", "tn-no"]
       }[m.status] || [];
       view.innerHTML = '<section class="tn-card ' + st[3] + '"><div class="tn-ico">' + st[0] + "</div><h2>" + st[1] + "</h2><p>" + st[2] + "</p>" +
-        '<div class="tn-recap"><div><small>Nom</small><b>' + esc(m.nom) + "</b></div><div><small>Post-nom</small><b>" + esc(m.postnom) + "</b></div><div><small>Équipe</small><b>" + esc(m.team) + "</b></div></div>" +
+        '<div class="tn-recap"><div><small>Nom</small><b>' + esc(m.nom) + "</b></div><div><small>Post-nom</small><b>" + esc(m.postnom) + "</b></div><div><small>Équipe</small>" + emblem(m.team) + "<b>" + esc(m.team) + "</b></div></div>" +
         (m.status === "accepted" ? '<div class="tn-match"><small>⚽ Ton match</small><p>' + (m.match ? esc(m.match) : "Le programme de tes matchs sera publié ici très bientôt.") + "</p></div>" : "") +
         (m.status !== "refused" ? WA : "") + "</section>";
       return;
@@ -73,18 +108,23 @@
     const q = (document.getElementById("tnSearch").value || "").toLowerCase().trim();
     const taken = state.taken.map(x => x.toLowerCase());
     let html = "";
-    Object.keys(TEAMS).forEach(g => {
-      const items = TEAMS[g].filter(n => !q || n.toLowerCase().includes(q));
+    groups().forEach(([g, list]) => {
+      if (!list) {
+        if (!q) html += '<div class="tn-g">' + g + '</div><p class="tn-none">' + (list === null ? "Liste indisponible. Recharge la page." : "Chargement…") + "</p>";
+        return;
+      }
+      const items = list.filter(x => !q || x.n.toLowerCase().includes(q));
       if (!items.length) return;
-      html += '<div class="tn-g">' + g + "</div>" + items.map(n => {
-        const t = taken.includes(n.toLowerCase());
-        return '<button type="button" class="tn-t' + (n === team ? " on" : "") + (t ? " off" : "") + '" data-n="' + esc(n) + '"' + (t ? " disabled" : "") + ">" + esc(n) + (t ? "<i>Prise</i>" : "") + "</button>";
+      html += '<div class="tn-g">' + g + "</div>" + items.map(x => {
+        const t = taken.includes(x.n.toLowerCase());
+        return '<button type="button" class="tn-t' + (x.n === team ? " on" : "") + (t ? " off" : "") + '" data-n="' + esc(x.n) + '"' + (t ? " disabled" : "") + ">" + emblem(x.n) + "<span>" + esc(x.n) + "</span>" + (t ? "<i>Prise</i>" : "") + "</button>";
       }).join("");
     });
     box.innerHTML = html || '<p class="tn-none">Aucune équipe trouvée.</p>';
     box.onclick = e => {
       const b = e.target.closest(".tn-t"); if (!b || b.disabled) return;
-      team = b.dataset.n; document.getElementById("tnPick").textContent = "— " + team; drawTeams();
+      team = b.dataset.n; document.getElementById("tnPick").textContent = "— " + team;
+      box.querySelectorAll(".tn-t").forEach(x => x.classList.toggle("on", x.dataset.n === team));
     };
   }
 
@@ -95,9 +135,9 @@
     let d;
     try { d = await api({ action: "list" }, true); } catch (e) { adminBox.innerHTML = "<h2>⚙️ Candidatures</h2><p class='ct-msg'>" + esc(e.message) + "</p>"; return; }
     const lab = { pending: "En attente", accepted: "Admis", refused: "Refusé" };
-    adminBox.innerHTML = "<h2>⚙️ Candidatures (" + d.list.length + ')</h2><button class="ct-btn ' + (d.open ? "alt" : "") + '" id="tnToggle">' + (d.open ? "Fermer les inscriptions" : "Rouvrir les inscriptions") + "</button>" +
+    adminBox.innerHTML = "<h2>⚙️ Candidatures (" + d.list.length + ", " + d.list.filter(x => x.status === "pending").length + ' en attente)</h2><button class="ct-btn ' + (d.open ? "alt" : "") + '" id="tnToggle">' + (d.open ? "Fermer les inscriptions" : "Rouvrir les inscriptions") + "</button>" +
       '<div class="tn-adm">' + (d.list.map(x =>
-        '<div class="tn-row" data-e="' + esc(x.email) + '"><div class="tn-who"><b>' + esc(x.nom) + " " + esc(x.postnom) + '</b><span>' + esc(x.team) + " · " + esc(x.email) + '</span><em class="st-' + x.status + '">' + lab[x.status] + "</em></div>" +
+        '<div class="tn-row" data-e="' + esc(x.email) + '"><div class="tn-who"><b>' + esc(x.nom) + " " + esc(x.postnom) + '</b>' + emblem(x.team) + '<span>' + esc(x.team) + " · " + esc(x.email) + '</span><em class="st-' + x.status + '">' + lab[x.status] + "</em></div>" +
         '<div class="tn-btns"><button data-s="accepted">Admettre</button><button data-s="refused" class="no">Refuser</button><button data-s="pending" class="gr">Attente</button><button data-rm class="gr">🗑</button></div>' +
         '<input class="tn-mi" placeholder="Match (ex : 8e de finale vs Karim, 20 janv 18h)" value="' + esc(x.match || "") + '"><button class="tn-ms">Enregistrer le match</button></div>').join("") || "<p>Aucune candidature pour l'instant.</p>") + "</div>";
     document.getElementById("tnToggle").onclick = async () => { await api({ action: "open", open: !d.open }, true); load(); };
@@ -123,5 +163,8 @@
   }
   let last = "";
   setInterval(() => { const e = (user() || {}).email || ""; if (e !== last) { last = e; load(true); } }, 1500);
+  // Le candidat en attente voit la décision sans recharger la page
+  setInterval(() => { if (state.mine && !isAdmin() && document.visibilityState === "visible") load(); }, 30000);
   load();
+  Promise.all(LEAGUES.map(l => loadLeague(l).then(() => { drawTeams(); paintLogos(); })));
 })();
