@@ -4,22 +4,24 @@
   const user = () => (window.Auth && Auth.getUser && Auth.getUser()) || null;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
-  // Drapeaux (pays) et logos des clubs (ESPN, comme la page du tournoi)
+  // Drapeaux (pays) et logos des clubs : adresses directes, rien à télécharger avant
   const logos = {};
   Object.entries({ "Côte d'Ivoire": "ci", "Sénégal": "sn", "Pays-Bas": "nl", "Angleterre": "gb-eng", "France": "fr", "RD Congo": "cd", "Maroc": "ma" })
     .forEach(([n, c]) => { logos[n] = "https://flagcdn.com/w80/" + c + ".png"; });
-  const paint = () => view.querySelectorAll("img[data-team]").forEach(i => { const src = logos[i.dataset.team]; if (src) { i.src = src; i.hidden = false; } });
-  const logo = team => { const i = el("img"); i.dataset.team = team; i.alt = ""; i.hidden = true; i.style.cssText = "width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 6px"; return i; };
-  ["eng.1", "esp.1", "ita.1", "ger.1", "ned.1"].forEach(async code => {
-    try {
-      const d = await (await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + code + "/teams")).json();
-      d.sports[0].leagues[0].teams.forEach(x => { const l = (x.team.logos || [])[0]; if (l) logos[x.team.displayName] = l.href; });
-      paint();
-    } catch (e) {}
-  });
+  Object.entries({ "Real Madrid": 86, "Barcelona": 83, "Bayern Munich": 132, "Borussia Dortmund": 124, "Manchester United": 360, "Manchester City": 382, "Internazionale": 110, "Feyenoord Rotterdam": 142, "Como": 2572 })
+    .forEach(([n, id]) => { logos[n] = "https://a.espncdn.com/i/teamlogos/soccer/500/" + id + ".png"; });
+  const logo = team => {
+    const initials = () => el("b", "ev-ini", String(team).slice(0, 3).toUpperCase());
+    if (!logos[team]) return initials();
+    const i = el("img"); i.alt = team; i.src = logos[team];
+    i.style.cssText = "width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 6px";
+    i.onerror = () => i.replaceWith(initials());
+    return i;
+  };
+  const SCORE = /total (\d+)-(\d+)(?:, tab (\d+)-(\d+))?/;
 
   async function api(body) {
-    if (window.Account && Account.api) return Account.api("/api/tourney", body);
+    if (user() && window.Account && Account.api) return Account.api("/api/tourney", body);
     const r = await fetch("/api/tourney", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ idToken: (user() || {}).token }, body)) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || "Erreur du serveur.");
@@ -82,7 +84,16 @@
       }
     }
     if (d.admin) c.append(
-      button("Score", () => { const s = prompt("Score (ex : 2 - 1)", m.score); if (s !== null) act({ action: "calScore", id: m.id, score: s }); }),
+      button("Score", () => {
+        const read = label => { const r = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(prompt(label) || ""); return r && [+r[1], +r[2]]; };
+        const x = read("Aller : " + who(m.a).name + " - " + who(m.b).name + " (ex : 2-1)"); if (!x) return;
+        const y = read("Retour, dans le même ordre (ex : 0-3)"); if (!y) return;
+        const a = x[0] + y[0], b = x[1] + y[1];
+        let tab = "";
+        if (a === b) { const t = read("Égalité. Tirs au but (ex : 5-4)"); if (!t || t[0] === t[1]) return; tab = ", tab " + t.join("-"); }
+        act({ action: "calScore", id: m.id, score: "Aller " + x.join("-") + ", retour " + y.join("-") + " (total " + a + "-" + b + tab + ")" });
+      }),
+      button("Date et heure", () => { const v = prompt("Heure de Kinshasa (ex : 2027-01-05 18:00)", m.date.slice(0, 16).replace("T", " ")); if (v) act({ action: "calDate", id: m.id, date: v.trim() }); }),
       button("Supprimer", () => { if (confirm("Supprimer ce match ?")) act({ action: "calDel", id: m.id }); }));
     return c;
   }
@@ -103,35 +114,82 @@
     return f;
   }
 
+  function stats(d, matches) {
+    const rows = {};
+    d.players.forEach(p => { rows[p.id] = { p, played: 0, gf: 0, ga: 0 }; });
+    let played = 0, goals = 0;
+    const qualified = [];
+    matches.forEach(m => {
+      const r = SCORE.exec(m.score || "");
+      if (!r || !rows[m.a] || !rows[m.b]) return;
+      const a = +r[1], b = +r[2];
+      played++; goals += a + b;
+      [[m.a, a, b], [m.b, b, a]].forEach(([id, f, c]) => { rows[id].played += 2; rows[id].gf += f; rows[id].ga += c; });
+      const first = a !== b ? a > b : +r[3] > +r[4];
+      qualified.push(rows[first ? m.a : m.b].p);
+    });
+    const box = el("section", "ev-card");
+    const line = text => box.appendChild(el("p", "", text));
+    line("Duels terminés : " + played + " sur " + matches.length + ". Buts marqués : " + goals + (played ? " (" + (goals / (2 * played)).toFixed(1).replace(".", ",") + " par match)." : "."));
+    const ranked = Object.values(rows).filter(x => x.played).sort((x, y) => (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
+    if (ranked.length) {
+      const attack = ranked.slice().sort((x, y) => y.gf - x.gf)[0], defence = ranked.slice().sort((x, y) => x.ga - y.ga)[0];
+      line("Meilleure attaque : " + attack.p.name + " (" + attack.gf + " buts)");
+      line("Meilleure défense : " + defence.p.name + " (" + defence.ga + " encaissés)");
+      ranked.forEach((x, i) => line((i + 1) + ". " + x.p.name + " : " + x.gf + " marqués, " + x.ga + " encaissés"));
+      line("Vainqueurs des duels : " + qualified.map(p => p.name).join(", "));
+    } else line("Le classement apparaîtra après les premiers résultats.");
+    return box;
+  }
+
+  function share(d, matches) {
+    const name = id => { const p = d.players.find(x => x.id === id); return p ? p.name + " (" + p.team + ")" : "?"; };
+    const text = "ESFL Coupe, calendrier\n" + matches.map(m => new Date(m.date).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " : " + name(m.a) + " vs " + name(m.b) + (m.score ? " | " + m.score : "")).join("\n") + "\n" + location.href;
+    const a = el("a", "ev-wa", "Partager le calendrier sur WhatsApp");
+    a.href = "https://wa.me/?text=" + encodeURIComponent(text); a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+
   async function load() {
-    if (!user()) return gate("Espace événement", "Connecte-toi avec le compte utilisé pour ton inscription.", "Se connecter", () => Auth.openLogin());
     let d;
     try { d = await api({ action: "event" }); } catch (e) { return gate("Impossible de charger", e.message, "Réessayer", load); }
-    if (!d.access) return gate("Réservé aux participants",
-      d.status === "pending" ? "Ta candidature attend encore la validation de l'organisateur." : "Ce compte n'est pas inscrit au tournoi.",
-      "Voir le tournoi", () => { location.href = "tournoi.html"; });
-
     const parts = [];
     if (d.me) parts.push(profile(d.me));
-    const wa = el("a", "ev-wa", "Groupe WhatsApp du tournoi");
-    wa.href = d.whatsapp; wa.target = "_blank"; wa.rel = "noopener";
-    parts.push(wa);
-    const list = (title, matches, empty) => {
-      parts.push(el("h2", "", title));
-      if (!matches.length) parts.push(el("p", "", empty));
-      matches.forEach(m => parts.push(matchCard(m, d)));
-    };
-    const all = d.matches.slice().sort((x, y) => (x.date || "9").localeCompare(y.date || "9"));
-    if (d.me) list("Mes matchs", all.filter(m => m.a === d.me.id || m.b === d.me.id), "Tes matchs apparaîtront ici dès que le calendrier sera publié.");
-    if (d.admin && d.matches.length) parts.push(button("Changer l'heure de lundi", () => { const t = prompt("Heure de Kinshasa (ex : 15:00)", "15:00"); if (t) act({ action: "calTime", time: t.trim() }); }));
-    list("Calendrier", all, "Le calendrier n'est pas encore publié.");
+    if (!user()) parts.push(button("Participant ? Se connecter", () => Auth.openLogin()));
+    if (d.whatsapp) {
+      const wa = el("a", "ev-wa", "Groupe WhatsApp du tournoi");
+      wa.href = d.whatsapp; wa.target = "_blank"; wa.rel = "noopener";
+      parts.push(wa);
+    }
+    const all = d.matches.slice().sort((x, y) => x.date.localeCompare(y.date));
+    if (d.me) {
+      parts.push(el("h2", "", "Mes matchs"));
+      all.filter(m => m.a === d.me.id || m.b === d.me.id).forEach(m => parts.push(matchCard(m, d)));
+    }
+    parts.push(el("h2", "", "Calendrier"));
+    if (!all.length) parts.push(el("p", "", "Le calendrier n'est pas encore publié."));
+    let day = "";
+    all.forEach(m => {
+      const label = new Date(m.date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+      if (label !== day) parts.push(el("h3", "", (day = label)));
+      parts.push(matchCard(m, d));
+    });
+    const later = [["Quart de finale, match 1", "mercredi 6 janvier à 14:00 : vainqueurs des 8es 1 et 2"], ["Quart de finale, match 2", "mercredi 6 janvier à 18:00 : vainqueurs des 8es 3 et 4"],
+      ["Quart de finale, match 3", "jeudi 7 janvier à 14:00 : vainqueurs des 8es 5 et 6"], ["Quart de finale, match 4", "jeudi 7 janvier à 18:00 : vainqueurs des 8es 7 et 8"],
+      ["Demi-finale 1", "vendredi 8 janvier à 14:00 : vainqueurs des quarts 1 et 2"], ["Demi-finale 2", "vendredi 8 janvier à 18:00 : vainqueurs des quarts 3 et 4"],
+      ["Finale", "samedi 9 janvier à 18:00"]].filter(x => !all.some(m => m.phase === x[0]));
+    if (later.length) {
+      const box = el("section", "ev-card");
+      later.forEach(x => box.appendChild(el("p", "", x[0] + ", " + x[1])));
+      parts.push(el("h2", "", "Jusqu'à la finale"), box);
+    }
+    if (all.length) parts.push(share(d, all), el("h2", "", "Statistiques"), stats(d, all));
     parts.push(el("h2", "", "Participants (" + d.players.length + ")"));
     const people = el("section", "ev-card");
     d.players.forEach(p => people.appendChild(el("p", "", p.name + ", " + p.team)));
     parts.push(people);
     if (d.admin) parts.push(el("h2", "", "Ajouter un match"), adminForm(d));
     view.replaceChildren(...parts);
-    paint();
     tick();
   }
 
