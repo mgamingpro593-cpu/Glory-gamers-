@@ -2042,13 +2042,3 @@ body[data-view="home"] .footer { padding-bottom: 110px; }
 .tn-recap .tn-logo{display:grid;margin:4px auto;width:38px;height:38px}
 .tn-recap .tn-logo img{width:32px;height:32px}
 .tn-who .tn-logo{margin:6px 0}
-
-/* Tournoi : photo du joueur */
-.tn-face{display:block;width:88px;height:88px;border-radius:50%;object-fit:cover;margin:0 auto 12px;border:3px solid #3d4cb8}
-.tn-face[hidden]{display:none}
-.tn-who .tn-face{width:64px;height:64px;margin:0 0 8px}
-.tn-card input[type=file]{font-size:14px;padding:10px}
-.tna-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-#tnaList{display:grid;gap:12px}
-#tnaList .tn-row{color:#1b1f4b}
-#tnaList .tn-mi{width:100%;padding:11px 13px;border-radius:12px;border:1.5px solid #d6d9ef;background:#fff;color:#1b1f4b}

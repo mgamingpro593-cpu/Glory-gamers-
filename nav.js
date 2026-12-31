@@ -18,13 +18,13 @@
       icon: svg('<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".9"/><circle cx="18" cy="13.7" r=".9"/>') },
     { id: "chat", label: "Discuter", href: "discussion.html",
       icon: svg('<path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z"/><path d="M8 10h8"/>') },
-    { id: "contest", label: "Concours", href: "concours.html",
+    { id: "event", label: "Événement", href: "evenement.html",
       icon: svg('<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.5a3 3 0 0 0 3 3M16.5 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 13.5V17M8.5 20h7M10 17h4"/>') },
     { id: "premium", label: "Abonnement", href: "premium.html",
       icon: svg('<path d="M6.5 4h11l4 5.5L12 20.5 2.5 9.5z"/><path d="M2.5 9.5h19M9 4l3 5.5L15 4M12 9.5v11"/>') }
   ];
 
-  const PAGE = { "support.html": "home", "game.html": "games", "discussion.html": "chat", "premium.html": "premium", "tutoriels.html": "home", "concours.html": "contest" };
+  const PAGE = { "support.html": "home", "game.html": "games", "discussion.html": "chat", "premium.html": "premium", "tutoriels.html": "home", "evenement.html": "event", "tournoi.html": "event" };
 
   const css = `
 .gn{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:80;width:min(480px,calc(100% - 20px));

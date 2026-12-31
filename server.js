@@ -907,7 +907,34 @@ const tourney = guard(async (body, res) => {
     await redis(["HSET", TOURNEY, ownEmail, JSON.stringify(data)]);
     return res.status(200).json({ ok: true, mine: mineOf(ownEmail) && Object.assign(mineOf(ownEmail), { photo: data.photo }) });
   }
+  const CAL = "glory_tourney_cal:esfl2027";
+  const pid = em => crypto.createHash("sha256").update(em).digest("hex").slice(0, 12);
+  if (act === "event") {
+    const who = await identify(body);
+    const admin = !!(await verifyAdmin(body.idToken));
+    const own = who && all.find(x => x.email === who.email);
+    const accepted = own && own.status === "accepted";
+    if (!accepted && !admin) return res.status(200).json({ access: false, status: own ? own.status : null });
+    return res.status(200).json({
+      access: true, admin,
+      me: accepted ? Object.assign(mineOf(who.email), { id: pid(who.email) }) : null,
+      players: all.filter(x => x.status === "accepted").map(x => ({ id: pid(x.email), name: x.nom + " " + x.postnom, team: x.team })),
+      matches: await getJson(CAL, []),
+      whatsapp: "https://chat.whatsapp.com/EUXVFzs055h2wcSFAj32kd?s=cl&p=a&iam=2"
+    });
+  }
   if (!(await verifyAdmin(body.idToken))) return res.status(401).json({ error: "Accès refusé : reconnecte-toi avec le compte admin." });
+  if (["calAdd", "calScore", "calDel"].includes(act)) {
+    let cal = await getJson(CAL, []);
+    if (act === "calAdd") {
+      const phase = text(body.phase, 40), a = text(body.a, 12), b = text(body.b, 12);
+      if (!phase || !a || !b || a === b) return res.status(400).json({ error: "Indique la phase et deux joueurs différents." });
+      cal.push({ id: crypto.randomBytes(6).toString("hex"), phase, a, b, date: text(body.date, 16), score: "" });
+    } else if (act === "calDel") cal = cal.filter(m => m.id !== body.id);
+    else cal.forEach(m => { if (m.id === body.id) m.score = text(body.score, 15); });
+    await setJson(CAL, cal);
+    return res.status(200).json({ ok: true });
+  }
   const em = String(body.email || "").toLowerCase();
   if (act === "list") return res.status(200).json({ open, list: all.sort((a, b) => b.at - a.at) });
   if (act === "open") { await redis(["SET", tOpenKey, body.open ? "1" : "0"]); return res.status(200).json({ ok: true }); }
@@ -916,6 +943,8 @@ const tourney = guard(async (body, res) => {
   const { email, ...rest } = cur;
   if (act === "status") {
     if (!["pending", "accepted", "refused"].includes(body.status)) return res.status(400).json({ error: "Statut invalide." });
+    if (body.status === "accepted" && cur.status !== "accepted" && all.filter(x => x.status === "accepted").length >= 16)
+      return res.status(400).json({ error: "Les 16 places sont déjà prises." });
     await redis(["HSET", TOURNEY, em, JSON.stringify(Object.assign(rest, { status: body.status }))]);
     return res.status(200).json({ ok: true });
   }
