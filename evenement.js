@@ -4,7 +4,6 @@
   const user = () => (window.Auth && Auth.getUser && Auth.getUser()) || null;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
-  const DRAW = [["Borussia Dortmund", "Pays-Bas"], ["Barcelona", "Manchester United"], ["Maroc", "Côte d'Ivoire"], ["Sénégal", "Real Madrid"], ["Como", "Bayern Munich"], ["Angleterre", "Internazionale"], ["Feyenoord Rotterdam", "RD Congo"], ["France", "Manchester City"]];
   // Drapeaux (pays) et logos des clubs (ESPN, comme la page du tournoi)
   const logos = {};
   Object.entries({ "Côte d'Ivoire": "ci", "Sénégal": "sn", "Pays-Bas": "nl", "Angleterre": "gb-eng", "France": "fr", "RD Congo": "cd", "Maroc": "ma" })
@@ -18,17 +17,6 @@
       paint();
     } catch (e) {}
   });
-
-  async function loadDraw(d) {
-    const find = team => d.players.find(p => p.team === team);
-    const missing = DRAW.flat().filter(t => !find(t));
-    if (missing.length) return alert("Admets d'abord les joueurs de ces équipes : " + missing.join(", "));
-    try {
-      for (let i = 0; i < DRAW.length; i++)
-        await api({ action: "calAdd", phase: "8e de finale, match " + (i + 1), a: find(DRAW[i][0]).id, b: find(DRAW[i][1]).id, date: "" });
-    } catch (e) { alert(e.message); }
-    await load();
-  }
 
   async function api(body) {
     if (window.Account && Account.api) return Account.api("/api/tourney", body);
@@ -82,7 +70,17 @@
     const side = id => { const s = el("div"); s.append(logo(who(id).team), el("b", "", who(id).name), el("span", "", who(id).team)); return s; };
     const vs = el("div", "ev-vs");
     vs.append(side(m.a), el("strong", "", m.score || "VS"), side(m.b));
-    c.append(el("small", "", m.phase + ", " + when), vs);
+    c.append(el("small", "", m.phase + " (aller-retour), " + when), vs);
+    const joined = id => d.confirmed.includes(m.id + ":" + id);
+    if (!m.score) {
+      c.appendChild(el("p", "", [m.a, m.b].map(id => who(id).name + " : " + (joined(id) ? "confirmé" : "pas encore confirmé")).join(" | ")));
+      if (mine && !joined(d.me.id)) c.appendChild(button("Enregistrer ma participation", e => { e.target.disabled = true; act({ action: "join", id: m.id }); }));
+      else if (mine || d.admin) {
+        const t = el("strong", "ev-count");
+        t.dataset.start = Date.parse(m.date); t.dataset.end = m.end;
+        c.appendChild(t);
+      }
+    }
     if (d.admin) c.append(
       button("Score", () => { const s = prompt("Score (ex : 2 - 1)", m.score); if (s !== null) act({ action: "calScore", id: m.id, score: s }); }),
       button("Supprimer", () => { if (confirm("Supprimer ce match ?")) act({ action: "calDel", id: m.id }); }));
@@ -125,7 +123,7 @@
     };
     const all = d.matches.slice().sort((x, y) => (x.date || "9").localeCompare(y.date || "9"));
     if (d.me) list("Mes matchs", all.filter(m => m.a === d.me.id || m.b === d.me.id), "Tes matchs apparaîtront ici dès que le calendrier sera publié.");
-    if (d.admin && !d.matches.length) parts.push(button("Publier le tirage au sort", e => { e.target.disabled = true; loadDraw(d); }));
+    if (d.admin && d.matches.length) parts.push(button("Changer l'heure de lundi", () => { const t = prompt("Heure de Kinshasa (ex : 15:00)", "15:00"); if (t) act({ action: "calTime", time: t.trim() }); }));
     list("Calendrier", all, "Le calendrier n'est pas encore publié.");
     parts.push(el("h2", "", "Participants (" + d.players.length + ")"));
     const people = el("section", "ev-card");
@@ -134,7 +132,20 @@
     if (d.admin) parts.push(el("h2", "", "Ajouter un match"), adminForm(d));
     view.replaceChildren(...parts);
     paint();
+    tick();
   }
+
+  const expired = new Set();
+  function tick() {
+    view.querySelectorAll(".ev-count").forEach(t => {
+      const now = Date.now(), before = now < t.dataset.start;
+      const left = Math.max(0, (before ? t.dataset.start : t.dataset.end) - now);
+      const h = Math.floor(left / 3600000), m = Math.floor(left / 60000) % 60, s = Math.floor(left / 1000) % 60;
+      t.textContent = (before ? "Début dans " : "Temps restant pour jouer : ") + h + " h " + m + " min " + s + " s";
+      if (!left && !expired.has(t.dataset.end)) { expired.add(t.dataset.end); load(); }
+    });
+  }
+  setInterval(tick, 1000);
 
   window.addEventListener("auth-changed", load);
   window.addEventListener("load", load);
