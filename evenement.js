@@ -4,6 +4,32 @@
   const user = () => (window.Auth && Auth.getUser && Auth.getUser()) || null;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
+  const DRAW = [["Borussia Dortmund", "Pays-Bas"], ["Barcelona", "Manchester United"], ["Maroc", "Côte d'Ivoire"], ["Sénégal", "Real Madrid"], ["Como", "Bayern Munich"], ["Angleterre", "Internazionale"], ["Feyenoord Rotterdam", "RD Congo"], ["France", "Manchester City"]];
+  // Drapeaux (pays) et logos des clubs (ESPN, comme la page du tournoi)
+  const logos = {};
+  Object.entries({ "Côte d'Ivoire": "ci", "Sénégal": "sn", "Pays-Bas": "nl", "Angleterre": "gb-eng", "France": "fr", "RD Congo": "cd", "Maroc": "ma" })
+    .forEach(([n, c]) => { logos[n] = "https://flagcdn.com/w80/" + c + ".png"; });
+  const paint = () => view.querySelectorAll("img[data-team]").forEach(i => { const src = logos[i.dataset.team]; if (src) { i.src = src; i.hidden = false; } });
+  const logo = team => { const i = el("img"); i.dataset.team = team; i.alt = ""; i.hidden = true; i.style.cssText = "width:42px;height:42px;object-fit:contain;display:block;margin:0 auto 6px"; return i; };
+  ["eng.1", "esp.1", "ita.1", "ger.1", "ned.1"].forEach(async code => {
+    try {
+      const d = await (await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + code + "/teams")).json();
+      d.sports[0].leagues[0].teams.forEach(x => { const l = (x.team.logos || [])[0]; if (l) logos[x.team.displayName] = l.href; });
+      paint();
+    } catch (e) {}
+  });
+
+  async function loadDraw(d) {
+    const find = team => d.players.find(p => p.team === team);
+    const missing = DRAW.flat().filter(t => !find(t));
+    if (missing.length) return alert("Admets d'abord les joueurs de ces équipes : " + missing.join(", "));
+    try {
+      for (let i = 0; i < DRAW.length; i++)
+        await api({ action: "calAdd", phase: "8e de finale, match " + (i + 1), a: find(DRAW[i][0]).id, b: find(DRAW[i][1]).id, date: "" });
+    } catch (e) { alert(e.message); }
+    await load();
+  }
+
   async function api(body) {
     if (window.Account && Account.api) return Account.api("/api/tourney", body);
     const r = await fetch("/api/tourney", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ idToken: (user() || {}).token }, body)) });
@@ -43,7 +69,8 @@
     face.appendChild(input);
     const txt = el("div");
     txt.append(el("h1", "", me.nom + " " + me.postnom), el("p", "", me.team), el("p", "", "Participant ESFL Coupe"));
-    c.append(face, txt);
+    const club = logo(me.team); club.style.margin = "0 0 0 auto";
+    c.append(face, txt, club);
     return c;
   }
 
@@ -52,7 +79,7 @@
     const mine = d.me && (m.a === d.me.id || m.b === d.me.id);
     const c = el("article", "ev-card ev-match" + (mine ? " ev-mine" : ""));
     const when = m.date ? new Date(m.date).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "Date à confirmer";
-    const side = id => { const s = el("div"); s.append(el("b", "", who(id).name), el("span", "", who(id).team)); return s; };
+    const side = id => { const s = el("div"); s.append(logo(who(id).team), el("b", "", who(id).name), el("span", "", who(id).team)); return s; };
     const vs = el("div", "ev-vs");
     vs.append(side(m.a), el("strong", "", m.score || "VS"), side(m.b));
     c.append(el("small", "", m.phase + ", " + when), vs);
@@ -98,6 +125,7 @@
     };
     const all = d.matches.slice().sort((x, y) => (x.date || "9").localeCompare(y.date || "9"));
     if (d.me) list("Mes matchs", all.filter(m => m.a === d.me.id || m.b === d.me.id), "Tes matchs apparaîtront ici dès que le calendrier sera publié.");
+    if (d.admin && !d.matches.length) parts.push(button("Publier le tirage au sort", e => { e.target.disabled = true; loadDraw(d); }));
     list("Calendrier", all, "Le calendrier n'est pas encore publié.");
     parts.push(el("h2", "", "Participants (" + d.players.length + ")"));
     const people = el("section", "ev-card");
@@ -105,6 +133,7 @@
     parts.push(people);
     if (d.admin) parts.push(el("h2", "", "Ajouter un match"), adminForm(d));
     view.replaceChildren(...parts);
+    paint();
   }
 
   window.addEventListener("auth-changed", load);
