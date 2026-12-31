@@ -909,27 +909,70 @@ const tourney = guard(async (body, res) => {
   }
   const CAL = "glory_tourney_cal:esfl2027";
   const pid = em => crypto.createHash("sha256").update(em).digest("hex").slice(0, 12);
+  const START = "2027-01-04T15:00"; // lundi 4 janvier 2027, heure de Kinshasa
+  const iso = d => (d || START) + "+01:00";
+  const limit = m => Date.parse(iso(m.date)) + 3 * 3600000;
+  const OK = "glory_tourney_ok:esfl2027", AUTO = "glory_tourney_auto:esfl2027";
+  const randomScore = () => {
+    const n = () => crypto.randomInt(0, 5);
+    const a1 = n(), b1 = n(), a2 = n(), b2 = n(), a = a1 + a2, b = b1 + b2;
+    const tab = a !== b ? "" : crypto.randomInt(2) ? ", tab 5-4" : ", tab 4-5";
+    return "Aller " + a1 + "-" + b1 + ", retour " + a2 + "-" + b2 + " (total " + a + "-" + b + tab + ")";
+  };
+  if (act === "join") {
+    const who = await identify(body);
+    const own = who && all.find(x => x.email === who.email && x.status === "accepted");
+    const m = (await getJson(CAL, [])).find(x => x.id === body.id);
+    if (!own || !m || (m.a !== pid(who.email) && m.b !== pid(who.email))) return res.status(403).json({ error: "Ce n'est pas ton match." });
+    if (Date.now() >= limit(m)) return res.status(400).json({ error: "Le délai est dépassé." });
+    await redis(["SADD", OK, m.id + ":" + pid(who.email)]);
+    return res.status(200).json({ ok: true });
+  }
   if (act === "event") {
     const who = await identify(body);
     const admin = !!(await verifyAdmin(body.idToken));
     const own = who && all.find(x => x.email === who.email);
     const accepted = own && own.status === "accepted";
     if (!accepted && !admin) return res.status(200).json({ access: false, status: own ? own.status : null });
+    let cal = await getJson(CAL, []);
+    // Publie le tirage au sort une seule fois, dès que les 16 équipes sont admises
+    if (!cal.length) {
+      const id = team => { const x = all.find(p => p.status === "accepted" && p.team === team); return x && pid(x.email); };
+      const draw = [["Borussia Dortmund", "Pays-Bas"], ["Barcelona", "Manchester United"], ["Maroc", "Côte d'Ivoire"], ["Sénégal", "Real Madrid"], ["Como", "Bayern Munich"], ["Angleterre", "Internazionale"], ["Feyenoord Rotterdam", "RD Congo"], ["France", "Manchester City"]];
+      if (draw.flat().every(id) && await redis(["SET", "glory_tourney_seeded:esfl2027", "1", "NX"])) {
+        cal = draw.map(([a, b], i) => ({ id: crypto.randomBytes(6).toString("hex"), phase: "8e de finale, match " + (i + 1), a: id(a), b: id(b), date: START, score: "" }));
+        await setJson(CAL, cal);
+      }
+    }
+    const matches = [];
+    for (const m of cal) {
+      let score = m.score;
+      if (!score && Date.now() >= limit(m)) {
+        const field = m.id + ":" + (m.date || START);
+        await redis(["HSETNX", AUTO, field, randomScore()]);
+        score = await redis(["HGET", AUTO, field]);
+      }
+      matches.push(Object.assign({}, m, { score, date: iso(m.date), end: limit(m) }));
+    }
     return res.status(200).json({
       access: true, admin,
       me: accepted ? Object.assign(mineOf(who.email), { id: pid(who.email) }) : null,
       players: all.filter(x => x.status === "accepted").map(x => ({ id: pid(x.email), name: x.nom + " " + x.postnom, team: x.team })),
-      matches: await getJson(CAL, []),
+      matches,
+      confirmed: (await redis(["SMEMBERS", OK])) || [],
       whatsapp: "https://chat.whatsapp.com/EUXVFzs055h2wcSFAj32kd?s=cl&p=a&iam=2"
     });
   }
   if (!(await verifyAdmin(body.idToken))) return res.status(401).json({ error: "Accès refusé : reconnecte-toi avec le compte admin." });
-  if (["calAdd", "calScore", "calDel"].includes(act)) {
+  if (["calAdd", "calScore", "calDel", "calTime"].includes(act)) {
     let cal = await getJson(CAL, []);
     if (act === "calAdd") {
       const phase = text(body.phase, 40), a = text(body.a, 12), b = text(body.b, 12);
       if (!phase || !a || !b || a === b) return res.status(400).json({ error: "Indique la phase et deux joueurs différents." });
       cal.push({ id: crypto.randomBytes(6).toString("hex"), phase, a, b, date: text(body.date, 16), score: "" });
+    } else if (act === "calTime") {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time)) return res.status(400).json({ error: "Heure invalide (ex : 15:00)." });
+      cal.forEach(m => { if (!m.score) m.date = START.slice(0, 11) + body.time; });
     } else if (act === "calDel") cal = cal.filter(m => m.id !== body.id);
     else cal.forEach(m => { if (m.id === body.id) m.score = text(body.score, 15); });
     await setJson(CAL, cal);
