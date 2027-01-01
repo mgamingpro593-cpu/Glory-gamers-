@@ -69,6 +69,9 @@ body.has-nav .dc-wrap{height:calc(100vh - 330px);min-height:340px}
     ITEMS.map(i => '<a class="gn-item" data-id="' + i.id + '" href="' + i.href + '"><span class="gn-ico">' + i.icon +
       '</span><span class="gn-lbl">' + i.label + "</span></a>").join("") + "</div>";
   document.body.appendChild(nav);
+  const feux = document.createElement("script");
+  feux.src = "feux.js";
+  document.body.appendChild(feux);
   document.body.classList.add("has-nav");
 
   const ind = nav.querySelector(".gn-ind");
