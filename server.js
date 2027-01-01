@@ -909,27 +909,121 @@ const tourney = guard(async (body, res) => {
   }
   const CAL = "glory_tourney_cal:esfl2027";
   const pid = em => crypto.createHash("sha256").update(em).digest("hex").slice(0, 12);
+  const START = "2027-01-02T14:00"; // samedi 2 janvier 2027, heure de Kinshasa
+  const iso = d => (d || START) + "+01:00";
+  const limit = m => Date.parse(iso(m.date)) + 3 * 3600000;
+  const OK = "glory_tourney_ok:esfl2027", AUTO = "glory_tourney_auto:esfl2027";
+  const randomScore = () => {
+    const n = () => crypto.randomInt(0, 5);
+    const a1 = n(), b1 = n(), a2 = n(), b2 = n(), a = a1 + a2, b = b1 + b2;
+    const tab = a !== b ? "" : crypto.randomInt(2) ? ", tab 5-4" : ", tab 4-5";
+    return "Aller " + a1 + "-" + b1 + ", retour " + a2 + "-" + b2 + " (total " + a + "-" + b + tab + ")";
+  };
+  if (act === "join") {
+    const who = await identify(body);
+    const own = who && all.find(x => x.email === who.email && x.status === "accepted");
+    const m = (await getJson(CAL, [])).find(x => x.id === body.id);
+    if (!own || !m || (m.a !== pid(who.email) && m.b !== pid(who.email))) return res.status(403).json({ error: "Ce n'est pas ton match." });
+    if (Date.now() >= limit(m)) return res.status(400).json({ error: "Le délai est dépassé." });
+    await redis(["SADD", OK, m.id + ":" + pid(who.email)]);
+    return res.status(200).json({ ok: true });
+  }
   if (act === "event") {
     const who = await identify(body);
     const admin = !!(await verifyAdmin(body.idToken));
+    // Remplacement (une seule fois) : le joueur du Bayern Munich laisse sa place à Diakite, avec Arsenal
+    const i = all.findIndex(x => x.team === "Bayern Munich" && x.status === "accepted");
+    if (i >= 0 && await redis(["SET", "glory_tourney_swap:diakite", "1", "NX"])) {
+      const old = all[i], em = "diakite91450@gmail.com";
+      const entry = Object.assign({}, old, { email: em, nom: "Diakite", postnom: "", team: "Arsenal", match: "" });
+      delete entry.photo;
+      await redis(["HDEL", TOURNEY, old.email]);
+      await redis(["HSET", TOURNEY, em, JSON.stringify(entry)]);
+      const dup = all.findIndex(x => x.email === em);
+      all[i] = entry;
+      if (dup >= 0 && dup !== i) all.splice(dup, 1);
+      const list = await getJson(CAL, []);
+      list.forEach(m => { ["a", "b"].forEach(k => { if (m[k] === pid(old.email)) m[k] = pid(em); }); });
+      if (list.length) await setJson(CAL, list);
+    }
     const own = who && all.find(x => x.email === who.email);
     const accepted = own && own.status === "accepted";
-    if (!accepted && !admin) return res.status(200).json({ access: false, status: own ? own.status : null });
+    let cal = await getJson(CAL, []);
+    // Publie le tirage au sort une seule fois, dès que les 16 équipes sont admises
+    if (!cal.length) {
+      const id = team => { const x = all.find(p => p.status === "accepted" && p.team === team); return x && pid(x.email); };
+      const draw = [["Borussia Dortmund", "Pays-Bas"], ["Barcelona", "Manchester United"], ["Maroc", "Côte d'Ivoire"], ["Sénégal", "Real Madrid"], ["Como", "Arsenal"], ["Angleterre", "Internazionale"], ["Feyenoord Rotterdam", "RD Congo"], ["France", "Manchester City"]];
+      if (draw.flat().every(id) && await redis(["SET", "glory_tourney_seeded:esfl2027", "1", "NX"])) {
+        cal = draw.map(([a, b], i) => ({ id: crypto.randomBytes(6).toString("hex"), phase: "8e de finale, match " + (i + 1), a: id(a), b: id(b), date: START, score: "" }));
+        await setJson(CAL, cal);
+      }
+    }
+    // 8es de finale : 2 duels par jour, du samedi 2 au mardi 5 janvier (appliqué une seule fois)
+    if (cal.length && await redis(["SET", "glory_tourney_sched:esfl2027:v3", "1", "NX"])) {
+      cal.forEach(m => {
+        const n = /^8e de finale, match (\d)$/.exec(m.phase);
+        if (n && !m.score) m.date = "2027-01-0" + (2 + Math.floor((n[1] - 1) / 2)) + (n[1] % 2 ? "T14:00" : "T18:00");
+      });
+      await setJson(CAL, cal);
+    }
+    const show = async m => {
+      let score = m.score;
+      if (!score && Date.now() >= limit(m)) {
+        const field = m.id + ":" + (m.date || START);
+        await redis(["HSETNX", AUTO, field, randomScore()]);
+        score = await redis(["HGET", AUTO, field]);
+      }
+      return Object.assign({}, m, { score, date: iso(m.date), end: limit(m) });
+    };
+    const matches = [];
+    for (const m of cal) matches.push(await show(m));
+
+    // Tours suivants : créés dès que les deux duels précédents ont un score
+    const winner = phase => {
+      const m = matches.find(x => x.phase === phase);
+      const r = m && /total (\d+)-(\d+)(?:, tab (\d+)-(\d+))?/.exec(m.score || "");
+      if (!r) return null;
+      return (+r[1] !== +r[2] ? +r[1] > +r[2] : +r[3] > +r[4]) ? m.a : m.b;
+    };
+    const e = n => "8e de finale, match " + n, q = n => "Quart de finale, match " + n, d = n => "Demi-finale " + n;
+    const next = [
+      ["q1", q(1), e(1), e(2), "2027-01-06T14:00"], ["q2", q(2), e(3), e(4), "2027-01-06T18:00"],
+      ["q3", q(3), e(5), e(6), "2027-01-07T14:00"], ["q4", q(4), e(7), e(8), "2027-01-07T18:00"],
+      ["d1", d(1), q(1), q(2), "2027-01-08T14:00"], ["d2", d(2), q(3), q(4), "2027-01-08T18:00"],
+      ["f1", "Finale", d(1), d(2), "2027-01-09T18:00"]
+    ];
+    let changed = false;
+    for (const [id, phase, from1, from2, date] of next) {
+      const a = winner(from1), b = winner(from2);
+      if (!a || !b) continue;
+      let m = cal.find(x => x.id === id);
+      if (!m) { m = { id, phase, a, b, date, score: "" }; cal.push(m); matches.push(await show(m)); changed = true; }
+      else if (!m.score && (m.a !== a || m.b !== b)) { // score corrigé par l'admin
+        m.a = a; m.b = b; changed = true;
+        matches[matches.findIndex(x => x.id === id)] = await show(m);
+      }
+    }
+    if (changed) await setJson(CAL, cal);
     return res.status(200).json({
-      access: true, admin,
+      access: !!(accepted || admin), status: own ? own.status : null, admin,
       me: accepted ? Object.assign(mineOf(who.email), { id: pid(who.email) }) : null,
       players: all.filter(x => x.status === "accepted").map(x => ({ id: pid(x.email), name: x.nom + " " + x.postnom, team: x.team })),
-      matches: await getJson(CAL, []),
-      whatsapp: "https://chat.whatsapp.com/EUXVFzs055h2wcSFAj32kd?s=cl&p=a&iam=2"
+      matches,
+      confirmed: (await redis(["SMEMBERS", OK])) || [],
+      whatsapp: !(accepted || admin) ? "" : "https://chat.whatsapp.com/EUXVFzs055h2wcSFAj32kd?s=cl&p=a&iam=2"
     });
   }
   if (!(await verifyAdmin(body.idToken))) return res.status(401).json({ error: "Accès refusé : reconnecte-toi avec le compte admin." });
-  if (["calAdd", "calScore", "calDel"].includes(act)) {
+  if (["calAdd", "calScore", "calDel", "calDate"].includes(act)) {
     let cal = await getJson(CAL, []);
     if (act === "calAdd") {
       const phase = text(body.phase, 40), a = text(body.a, 12), b = text(body.b, 12);
       if (!phase || !a || !b || a === b) return res.status(400).json({ error: "Indique la phase et deux joueurs différents." });
       cal.push({ id: crypto.randomBytes(6).toString("hex"), phase, a, b, date: text(body.date, 16), score: "" });
+    } else if (act === "calDate") {
+      const date = text(body.date, 16).replace(" ", "T");
+      if (date.length !== 16 || isNaN(Date.parse(date + "+01:00"))) return res.status(400).json({ error: "Format attendu : 2027-01-05 18:00" });
+      cal.forEach(m => { if (m.id === body.id) m.date = date; });
     } else if (act === "calDel") cal = cal.filter(m => m.id !== body.id);
     else cal.forEach(m => { if (m.id === body.id) m.score = text(body.score, 15); });
     await setJson(CAL, cal);

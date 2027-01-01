@@ -8,7 +8,7 @@
   const logos = {};
   Object.entries({ "Côte d'Ivoire": "ci", "Sénégal": "sn", "Pays-Bas": "nl", "Angleterre": "gb-eng", "France": "fr", "RD Congo": "cd", "Maroc": "ma" })
     .forEach(([n, c]) => { logos[n] = "https://flagcdn.com/w80/" + c + ".png"; });
-  Object.entries({ "Real Madrid": 86, "Barcelona": 83, "Bayern Munich": 132, "Borussia Dortmund": 124, "Manchester United": 360, "Manchester City": 382, "Internazionale": 110, "Feyenoord Rotterdam": 142, "Como": 2572 })
+  Object.entries({ "Real Madrid": 86, "Barcelona": 83, "Arsenal": 359, "Borussia Dortmund": 124, "Manchester United": 360, "Manchester City": 382, "Internazionale": 110, "Feyenoord Rotterdam": 142, "Como": 2572 })
     .forEach(([n, id]) => { logos[n] = "https://a.espncdn.com/i/teamlogos/soccer/500/" + id + ".png"; });
   const logo = team => {
     const initials = () => el("b", "ev-ini", String(team).slice(0, 3).toUpperCase());
