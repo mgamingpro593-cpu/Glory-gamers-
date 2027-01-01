@@ -931,13 +931,28 @@ const tourney = guard(async (body, res) => {
   if (act === "event") {
     const who = await identify(body);
     const admin = !!(await verifyAdmin(body.idToken));
+    // Remplacement (une seule fois) : le joueur du Bayern Munich laisse sa place à Diakite, avec Arsenal
+    const i = all.findIndex(x => x.team === "Bayern Munich" && x.status === "accepted");
+    if (i >= 0 && await redis(["SET", "glory_tourney_swap:diakite", "1", "NX"])) {
+      const old = all[i], em = "diakite91450@gmail.com";
+      const entry = Object.assign({}, old, { email: em, nom: "Diakite", postnom: "", team: "Arsenal", match: "" });
+      delete entry.photo;
+      await redis(["HDEL", TOURNEY, old.email]);
+      await redis(["HSET", TOURNEY, em, JSON.stringify(entry)]);
+      const dup = all.findIndex(x => x.email === em);
+      all[i] = entry;
+      if (dup >= 0 && dup !== i) all.splice(dup, 1);
+      const list = await getJson(CAL, []);
+      list.forEach(m => { ["a", "b"].forEach(k => { if (m[k] === pid(old.email)) m[k] = pid(em); }); });
+      if (list.length) await setJson(CAL, list);
+    }
     const own = who && all.find(x => x.email === who.email);
     const accepted = own && own.status === "accepted";
     let cal = await getJson(CAL, []);
     // Publie le tirage au sort une seule fois, dès que les 16 équipes sont admises
     if (!cal.length) {
       const id = team => { const x = all.find(p => p.status === "accepted" && p.team === team); return x && pid(x.email); };
-      const draw = [["Borussia Dortmund", "Pays-Bas"], ["Barcelona", "Manchester United"], ["Maroc", "Côte d'Ivoire"], ["Sénégal", "Real Madrid"], ["Como", "Bayern Munich"], ["Angleterre", "Internazionale"], ["Feyenoord Rotterdam", "RD Congo"], ["France", "Manchester City"]];
+      const draw = [["Borussia Dortmund", "Pays-Bas"], ["Barcelona", "Manchester United"], ["Maroc", "Côte d'Ivoire"], ["Sénégal", "Real Madrid"], ["Como", "Arsenal"], ["Angleterre", "Internazionale"], ["Feyenoord Rotterdam", "RD Congo"], ["France", "Manchester City"]];
       if (draw.flat().every(id) && await redis(["SET", "glory_tourney_seeded:esfl2027", "1", "NX"])) {
         cal = draw.map(([a, b], i) => ({ id: crypto.randomBytes(6).toString("hex"), phase: "8e de finale, match " + (i + 1), a: id(a), b: id(b), date: START, score: "" }));
         await setJson(CAL, cal);
