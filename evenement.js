@@ -64,6 +64,47 @@
     return c;
   }
 
+  function askScore(a, b) {
+    const read = label => { const r = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(prompt(label) || ""); if (r) return [+r[1], +r[2]]; alert("Score non enregistré. Écris par exemple 2-1."); return null; };
+    const x = read("ALLER : " + a + " - " + b + " (ex : 2-1)"); if (!x) return null;
+    const y = read("RETOUR, dans le même ordre : " + a + " - " + b + " (ex : 0-3)"); if (!y) return null;
+    const res = { goals: x.concat(y) };
+    if (x[0] + y[0] === x[1] + y[1]) { res.tab = read("Égalité. Tirs au but : " + a + " - " + b + " (ex : 5-4)"); if (!res.tab) return null; }
+    return res;
+  }
+
+  function mySpace(d, matches) {
+    const box = el("section", "ev-card");
+    const mine = matches.filter(m => m.a === d.me.id || m.b === d.me.id);
+    let played = 0, gf = 0, ga = 0, out = false, champion = false;
+    mine.forEach(m => {
+      const r = SCORE.exec(m.score || ""); if (!r) return;
+      const first = m.a === d.me.id, f = +r[first ? 1 : 2], c = +r[first ? 2 : 1];
+      played += 2; gf += f; ga += c;
+      const won = f !== c ? f > c : +r[first ? 3 : 4] > +r[first ? 4 : 3];
+      if (!won) out = true; else if (m.phase === "Finale") champion = true;
+    });
+    const next = mine.find(m => !m.score);
+    const opp = next && d.players.find(p => p.id === (next.a === d.me.id ? next.b : next.a));
+    const line = t => box.appendChild(el("p", "", t));
+    line(champion ? "🏆 Tu es champion !" : out ? "Tu es éliminé." : next ? "Prochain adversaire : " + (opp ? opp.name + " (" + opp.team + ")" : "à confirmer") + ", " + next.phase : mine.length ? "Qualifié ! Ton prochain adversaire arrive bientôt." : "Ton match n'est pas encore publié.");
+    line("Matchs joués : " + played + ". Buts marqués : " + gf + ", encaissés : " + ga + ".");
+    return box;
+  }
+
+  function rules() {
+    const box = el("details", "ev-card");
+    box.appendChild(el("summary", "", "📋 Règlement officiel"));
+    ["Le jour du match, appuie sur « Enregistrer ma présence ».",
+      "Match aller : prolongations et tirs au but désactivés. Match retour : activés.",
+      "Après les deux matchs, enregistre les scores. Ton adversaire les confirme.",
+      "Adversaire absent dans les 3 heures : signale-le. L'organisation peut te déclarer vainqueur, donner un forfait ou remplacer le joueur.",
+      "Mauvaise connexion : signale-la pour demander un délai supplémentaire.",
+      "Sans aucun score ni signalement après le délai, le score est tiré au hasard.",
+      "Toute fraude peut entraîner des sanctions ou une disqualification."].forEach(t => box.appendChild(el("p", "", t)));
+    return box;
+  }
+
   function matchCard(m, d) {
     const who = id => d.players.find(p => p.id === id) || { name: "Joueur retiré", team: "" };
     const mine = d.me && (m.a === d.me.id || m.b === d.me.id);
@@ -76,22 +117,38 @@
     const joined = id => d.confirmed.includes(m.id + ":" + id);
     if (!m.score) {
       c.appendChild(el("p", "", [m.a, m.b].map(id => who(id).name + " : " + (joined(id) ? "confirmé" : "pas encore confirmé")).join(" | ")));
-      if (mine && !joined(d.me.id)) c.appendChild(button("Enregistrer ma participation", e => { e.target.disabled = true; act({ action: "join", id: m.id }); }));
+      if (mine && !joined(d.me.id)) c.appendChild(button("Enregistrer ma présence", e => { e.target.disabled = true; act({ action: "join", id: m.id }); }));
       else if (mine || d.admin) {
         const t = el("strong", "ev-count");
         t.dataset.start = Date.parse(m.date); t.dataset.end = m.end;
         c.appendChild(t);
       }
     }
+    const name = id => who(id).name;
+    const note = text => c.appendChild(el("p", "", text));
+    if (!m.score) {
+      if (m.absent) note("⚠️ " + name(m.absent) + " signale que son adversaire ne se présente pas. En attente de l'organisation.");
+      if (m.net) note("📶 " + name(m.net) + " signale un problème de connexion. En attente de l'organisation.");
+      if (m.prop) note("Score envoyé par " + name(m.prop.by) + " : " + m.prop.score + (m.prop.contested ? " (contesté, l'organisation vérifie)" : " (à confirmer par l'adversaire)"));
+      if (mine && Date.now() >= Date.parse(m.date)) {
+        if (!m.prop || m.prop.by === d.me.id) c.appendChild(button("Enregistrer le score", () => { const r = askScore(who(m.a).name, who(m.b).name); if (r) act(Object.assign({ action: "propose", id: m.id }, r)); }));
+        else c.append(
+          button("Confirmer le score", () => { if (confirm("Confirmer : " + m.prop.score + " ?")) act({ action: "agree", id: m.id }); }),
+          button("Contester", () => act({ action: "contest", id: m.id })));
+        c.append(
+          button("Adversaire ne se présente pas", () => { if (confirm("Signaler l'absence de ton adversaire ?")) act({ action: "report", id: m.id, type: "absent" }); }),
+          button("Problème de connexion", () => { if (confirm("Signaler un problème de connexion ?")) act({ action: "report", id: m.id, type: "net" }); }));
+      }
+    }
+    const forfeit = (id, text) => button("Forfait : " + name(id) + " gagne", () => { if (confirm("Donner la victoire à " + name(id) + " par forfait ?")) act({ action: "calScore", id: m.id, score: text }); });
+    if (d.admin && !m.score) c.append(
+      forfeit(m.a, "Aller 3-0, retour 3-0 (total 6-0)"), forfeit(m.b, "Aller 0-3, retour 0-3 (total 0-6)"),
+      button("Ajouter 1 h", () => act({ action: "calExtra", id: m.id })));
     if (d.admin) c.append(
       button("Score", () => {
-        const read = label => { const r = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(prompt(label) || ""); return r && [+r[1], +r[2]]; };
-        const x = read("Aller : " + who(m.a).name + " - " + who(m.b).name + " (ex : 2-1)"); if (!x) return;
-        const y = read("Retour, dans le même ordre (ex : 0-3)"); if (!y) return;
-        const a = x[0] + y[0], b = x[1] + y[1];
-        let tab = "";
-        if (a === b) { const t = read("Égalité. Tirs au but (ex : 5-4)"); if (!t || t[0] === t[1]) return; tab = ", tab " + t.join("-"); }
-        act({ action: "calScore", id: m.id, score: "Aller " + x.join("-") + ", retour " + y.join("-") + " (total " + a + "-" + b + tab + ")" });
+        const r = askScore(who(m.a).name, who(m.b).name); if (!r) return;
+        const v = r.goals, x = v[0] + v[2], y = v[1] + v[3];
+        act({ action: "calScore", id: m.id, score: "Aller " + v[0] + "-" + v[1] + ", retour " + v[2] + "-" + v[3] + " (total " + x + "-" + y + (r.tab ? ", tab " + r.tab.join("-") : "") + ")" });
       }),
       button("Date et heure", () => { const v = prompt("Heure de Kinshasa (ex : 2027-01-05 18:00)", m.date.slice(0, 16).replace("T", " ")); if (v) act({ action: "calDate", id: m.id, date: v.trim() }); }),
       button("Supprimer", () => { if (confirm("Supprimer ce match ?")) act({ action: "calDel", id: m.id }); }));
@@ -154,7 +211,8 @@
     let d;
     try { d = await api({ action: "event" }); } catch (e) { return gate("Impossible de charger", e.message, "Réessayer", load); }
     const parts = [];
-    if (d.me) parts.push(profile(d.me));
+    if (d.me) parts.push(profile(d.me), mySpace(d, d.matches.slice().sort((x, y) => x.date.localeCompare(y.date))));
+    parts.push(rules());
     if (!user()) parts.push(button("Participant ? Se connecter", () => Auth.openLogin()));
     if (d.whatsapp) {
       const wa = el("a", "ev-wa", "Groupe WhatsApp du tournoi");
@@ -205,6 +263,8 @@
   }
   setInterval(tick, 1000);
 
+  // Rafraîchit pour voir les scores et signalements de l'adversaire
+  setInterval(() => { if (user() && document.visibilityState === "visible" && !view.querySelector("form :focus")) load(); }, 60000);
   window.addEventListener("auth-changed", load);
   window.addEventListener("load", load);
 })();
