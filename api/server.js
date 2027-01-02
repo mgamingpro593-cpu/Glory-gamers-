@@ -911,7 +911,7 @@ const tourney = guard(async (body, res) => {
   const pid = em => crypto.createHash("sha256").update(em).digest("hex").slice(0, 12);
   const START = "2027-01-02T14:00"; // samedi 2 janvier 2027, heure de Kinshasa
   const iso = d => (d || START) + "+01:00";
-  const limit = m => Date.parse(iso(m.date)) + 3 * 3600000;
+  const limit = m => Date.parse(iso(m.date)) + 3 * 3600000 + (m.extra || 0);
   const OK = "glory_tourney_ok:esfl2027", AUTO = "glory_tourney_auto:esfl2027";
   const randomScore = () => {
     const n = () => crypto.randomInt(0, 5);
@@ -926,6 +926,39 @@ const tourney = guard(async (body, res) => {
     if (!own || !m || (m.a !== pid(who.email) && m.b !== pid(who.email))) return res.status(403).json({ error: "Ce n'est pas ton match." });
     if (Date.now() >= limit(m)) return res.status(400).json({ error: "Le délai est dépassé." });
     await redis(["SADD", OK, m.id + ":" + pid(who.email)]);
+    return res.status(200).json({ ok: true });
+  }
+  if (["report", "propose", "agree", "contest"].includes(act)) {
+    const who = await identify(body);
+    const own = who && all.find(x => x.email === who.email && x.status === "accepted");
+    const cal = await getJson(CAL, []);
+    const m = cal.find(x => x.id === body.id);
+    const me = own && pid(who.email);
+    const fail = error => res.status(400).json({ error });
+    if (!m || !me || (m.a !== me && m.b !== me)) return fail("Ce n'est pas ton match.");
+    if (m.score) return fail("Le score officiel est déjà enregistré.");
+    if (Date.now() < Date.parse(iso(m.date))) return fail("Le match n'a pas encore commencé.");
+    if (!m.prop && !m.absent && !m.net && Date.now() >= limit(m)) return fail("Le délai est dépassé. Contacte l'organisation.");
+    if (act === "report") {
+      if (body.type === "absent") m.absent = me; else m.net = me;
+    } else if (act === "propose") {
+      if (m.prop && m.prop.by !== me) return fail("Ton adversaire a déjà envoyé un score : confirme-le ou conteste-le.");
+      const v = [].concat(body.goals || []).map(Number);
+      if (v.length !== 4 || !v.every(n => Number.isInteger(n) && n >= 0 && n <= 30)) return fail("Score invalide.");
+      const a = v[0] + v[2], b = v[1] + v[3];
+      let tab = "";
+      if (a === b) {
+        const t = [].concat(body.tab || []).map(Number);
+        if (t.length !== 2 || !t.every(n => Number.isInteger(n) && n >= 0 && n <= 30) || t[0] === t[1]) return fail("Égalité : indique les tirs au but.");
+        tab = ", tab " + t[0] + "-" + t[1];
+      }
+      m.prop = { by: me, score: "Aller " + v[0] + "-" + v[1] + ", retour " + v[2] + "-" + v[3] + " (total " + a + "-" + b + tab + ")" };
+    } else {
+      if (!m.prop || m.prop.by === me) return fail("Aucun score de ton adversaire à vérifier.");
+      if (act === "agree") { m.score = m.prop.score; delete m.prop; delete m.absent; delete m.net; }
+      else m.prop.contested = true;
+    }
+    await setJson(CAL, cal);
     return res.status(200).json({ ok: true });
   }
   if (act === "event") {
@@ -968,7 +1001,10 @@ const tourney = guard(async (body, res) => {
     }
     const show = async m => {
       let score = m.score;
-      if (!score && Date.now() >= limit(m)) {
+      // Score proposé et non contesté : il devient officiel à la fin du délai
+      if (!score && m.prop && !m.prop.contested && Date.now() >= limit(m)) score = m.prop.score;
+      // Tirage au hasard seulement si personne n'a rien envoyé
+      if (!score && !m.prop && !m.absent && !m.net && Date.now() >= limit(m)) {
         const field = m.id + ":" + (m.date || START);
         await redis(["HSETNX", AUTO, field, randomScore()]);
         score = await redis(["HGET", AUTO, field]);
@@ -1014,7 +1050,7 @@ const tourney = guard(async (body, res) => {
     });
   }
   if (!(await verifyAdmin(body.idToken))) return res.status(401).json({ error: "Accès refusé : reconnecte-toi avec le compte admin." });
-  if (["calAdd", "calScore", "calDel", "calDate"].includes(act)) {
+  if (["calAdd", "calScore", "calDel", "calDate", "calExtra"].includes(act)) {
     let cal = await getJson(CAL, []);
     if (act === "calAdd") {
       const phase = text(body.phase, 40), a = text(body.a, 12), b = text(body.b, 12);
@@ -1023,9 +1059,11 @@ const tourney = guard(async (body, res) => {
     } else if (act === "calDate") {
       const date = text(body.date, 16).replace(" ", "T");
       if (date.length !== 16 || isNaN(Date.parse(date + "+01:00"))) return res.status(400).json({ error: "Format attendu : 2027-01-05 18:00" });
-      cal.forEach(m => { if (m.id === body.id) m.date = date; });
+      cal.forEach(m => { if (m.id === body.id) { m.date = date; delete m.extra; } });
+    } else if (act === "calExtra") {
+      cal.forEach(m => { if (m.id === body.id) { m.extra = (m.extra || 0) + 3600000; delete m.net; } });
     } else if (act === "calDel") cal = cal.filter(m => m.id !== body.id);
-    else cal.forEach(m => { if (m.id === body.id) m.score = text(body.score, 15); });
+    else cal.forEach(m => { if (m.id === body.id) { m.score = text(body.score, 60); delete m.prop; delete m.absent; delete m.net; } });
     await setJson(CAL, cal);
     return res.status(200).json({ ok: true });
   }
